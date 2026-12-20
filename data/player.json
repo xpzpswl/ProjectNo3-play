@@ -1,19 +1,55 @@
 {
-  "_note": "시간 단위는 60fps 프레임, 거리 단위는 논리 픽셀(화면 높이 540 기준)",
+  "_note": "시간 단위는 60fps 프레임, 거리 단위는 논리 픽셀(화면 높이 540 기준). attacks = 3연속 베기, counter = 패링 직후 공격(반격).",
   "maxHp": 100,
   "halfWidth": 14,
   "height": 74,
   "walkSpeed": 3.0,
   "inputBuffer": 10,
-  "attack": {
+  "attacks": [
+    {
+      "startup": 6,
+      "active": 4,
+      "recovery": 14,
+      "cancel": 3,
+      "range": 72,
+      "damage": 10,
+      "posture": 3,
+      "lunge": 1.2
+    },
+    {
+      "startup": 6,
+      "active": 4,
+      "recovery": 14,
+      "cancel": 3,
+      "range": 76,
+      "damage": 10,
+      "posture": 3,
+      "lunge": 1.4
+    },
+    {
+      "startup": 11,
+      "active": 5,
+      "recovery": 24,
+      "cancel": 999,
+      "range": 86,
+      "damage": 18,
+      "posture": 7,
+      "lunge": 1.8
+    }
+  ],
+  "counter": {
+    "window": 45,
     "startup": 6,
     "active": 4,
     "recovery": 16,
-    "comboCancel": 6,
-    "range": 72,
-    "damage": 12,
-    "posture": 7,
-    "lunge": 1.2
+    "range": 120,
+    "damage": 26,
+    "posture": 10,
+    "lunge": 16
+  },
+  "deflected": {
+    "duration": 22,
+    "knockback": 5
   },
   "guard": {
     "parryWindow": 12,
@@ -31,7 +67,7 @@
     "distance": 165
   },
   "heal": {
-    "flasks": 3,
+    "flasks": 2,
     "duration": 54,
     "healAt": 34,
     "amount": 45
@@ -45,6 +81,7 @@
     "parry": 11,
     "block": 3,
     "playerHit": 6,
-    "deathblow": 22
+    "deathblow": 22,
+    "counter": 8
   }
 }

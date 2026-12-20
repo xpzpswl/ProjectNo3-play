@@ -8,22 +8,45 @@ const C = {
   hp: '#b3262b', posture: '#d08a2c', bone: '#d9d2c3',
 };
 
-export function createRenderer(ctx, assets) {
-  return { ctx, assets, fx: [], shake: 0, vignette: 0, flash: 0, parryGlow: 0, camX: null, time: 0, bossFlash: 0, playerFlash: 0, zoom: 0, zx: 0, zy: 0 };
+export function createRenderer(ctx, assets, anim = {}) {
+  return { ctx, assets, anim, blockT: 0, fx: [], shake: 0, vignette: 0, flash: 0, parryGlow: 0, camX: null, time: 0, bossFlash: 0, playerFlash: 0, zoom: 0, zx: 0, zy: 0 };
 }
 
 // 장면이 바뀌면(재도전) 렌더 전용 상태도 초기화
 export function resetFx(r) {
-  r.fx = []; r.shake = 0; r.vignette = 0; r.flash = 0; r.parryGlow = 0; r.camX = null; r.bossFlash = 0; r.playerFlash = 0; r.zoom = 0;
+  r.fx = []; r.shake = 0; r.vignette = 0; r.flash = 0; r.parryGlow = 0; r.camX = null; r.bossFlash = 0; r.playerFlash = 0; r.zoom = 0; r.blockT = 0;
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
+
+// 그려진 효과 시트 한 번 재생. size = 한 칸의 화면 너비(논리 px)
+function sheetFx(r, sheet, frames, x, y, size, life, flip) {
+  if (!r.assets.frames[`${sheet}:${frames[0]}`]) return false;
+  r.fx.push({ kind: 'sheet', sheet, frames, x, y, size, life, max: life, flip });
+  return true;
+}
 
 export function pushEvents(r, s, events) {
   const G = s.data.arena.groundY;
   for (const e of events) {
     const y = G + e.y;
-    if (e.type === 'parry') {
+    // 그려진 효과가 있으면 그것만 쓴다 (코드 도형 입자는 그림이 없을 때만)
+    if (e.type === 'parry' && sheetFx(r, 'fx_parry', [0, 1, 1, 2, 3, 4, 5], e.x + (e.dir ? -e.dir * 14 : 0), y - 6, 250, 24, e.dir > 0)) {
+      r.shake = Math.max(r.shake, 7); r.parryGlow = 20; r.flash = Math.max(r.flash, 0.28);
+      r.zoom = 0.07; r.zx = e.x; r.zy = y;
+    } else if (e.type === 'block' && sheetFx(r, 'fx_clang', [0, 1, 2], e.x, y, 200, 10, e.dir > 0)) {
+      r.shake = Math.max(r.shake, 3); r.blockT = 9;
+    } else if (e.type === 'clang' && sheetFx(r, 'fx_clang', [3, 4, 4, 5], e.x, y, 330, 14, e.dir < 0)) {
+      r.shake = Math.max(r.shake, 6);
+    } else if (e.type === 'hit' && e.weak && sheetFx(r, 'fx_clang', [0, 1, 2], e.x, y, 170, 9, e.dir < 0)) {
+      r.shake = Math.max(r.shake, 1.5);
+    } else if (e.type === 'hit' && !e.weak && sheetFx(r, 'fx_hit', [0, 1, 2, 3, 4, 5], e.x, y, e.kind === 'counter' ? 380 : e.combo === 2 ? 320 : 250, 15, e.dir < 0)) {
+      r.bossFlash = 6;
+      if (e.kind === 'counter') { r.shake = Math.max(r.shake, 6); r.zoom = Math.max(r.zoom, 0.05); r.zx = e.x; r.zy = y; r.flash = Math.max(r.flash, 0.15); }
+      else r.shake = Math.max(r.shake, e.combo === 2 ? 4 : 2);
+    } else if (e.type === 'playerHit' && sheetFx(r, 'fx_hit', [0, 1, 2, 3, 4], e.x, y, 220, 12, e.dir > 0)) {
+      r.vignette = 1; r.shake = Math.max(r.shake, 7); r.playerFlash = 10;
+    } else if (e.type === 'parry') {
       r.fx.push({ kind: 'burst', x: e.x, y, life: 20, max: 20, size: 110, color: '#fffaf0' });
       r.fx.push({ kind: 'ring', x: e.x, y, life: 16, max: 16, size: 90, color: '#fff3c4' });
       r.fx.push({ kind: 'streak', x: e.x, y, life: 12, max: 12, color: '#ffffff' });
@@ -42,7 +65,7 @@ export function pushEvents(r, s, events) {
       }
       r.shake = Math.max(r.shake, 3);
     } else if (e.type === 'hit') {
-      r.bossFlash = 6;
+      r.bossFlash = e.weak ? 2 : 6;
       r.fx.push({ kind: 'slash', x: e.x, y, life: 10, max: 10, ang: rand(-0.6, -0.2), color: '#e8e2d6' });
       for (let i = 0; i < 6; i++) r.fx.push({ kind: 'shard', x: e.x, y, vx: rand(-4, 4), vy: rand(-5, 1), life: rand(10, 18), max: 18, color: '#7a1b1f' });
       r.shake = Math.max(r.shake, 2);
@@ -101,6 +124,11 @@ export function render(r, s, view, ui) {
   drawFx(r, g);
   g.restore();
   drawMist(g, w, h, r.time);
+  if (s.timeScale < 1) { // 느린 시간: 주변을 어둡게
+    const grd = g.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, h * 0.95);
+    grd.addColorStop(0, 'rgba(4,6,12,0)'); grd.addColorStop(1, 'rgba(4,6,12,0.7)');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  }
   drawHud(r, g, s, w);
   drawControls(r, g, s, view, ui);
   if (r.vignette > 0.01) {
@@ -193,16 +221,93 @@ function drawMist(g, w, h, t) {
 function poseName(s, who) {
   if (who === 'player') {
     const st = s.player.state;
-    return 'player_' + ({ walk: 'idle' }[st] || st);
+    return 'player_' + ({ walk: 'idle', counter: 'attack', deflected: 'hurt' }[st] || st);
   }
   const b = s.boss;
   if (b.state === 'attack') {
     const ph = bossHitPhase(b);
     return `boss_${ph.hit.pose}${ph.phase === 'windup' ? '_windup' : ''}`;
   }
-  if (b.state === 'getup') return 'boss_stagger';
+  if (b.state === 'getup' || b.state === 'parried') return 'boss_stagger';
+  if (b.state === 'guard') return 'boss_idle';
   if (b.state === 'walk') return 'boss_idle';
   return 'boss_' + b.state;
+}
+
+// ---- 프레임 애니메이션 (data/anim.json) ----
+const fid = (e) => (Array.isArray(e) ? e[0] : e);
+const fw = (e) => (Array.isArray(e) ? e[1] : 1);
+// 비중대로 나눈 목록에서 진행도 p(0~1)에 해당하는 프레임
+function pick(list, p) {
+  const total = list.reduce((t, e) => t + fw(e), 0);
+  let acc = 0;
+  const x = Math.max(0, Math.min(0.9999, p)) * total;
+  for (const e of list) { acc += fw(e); if (x < acc) return fid(e); }
+  return fid(list[list.length - 1]);
+}
+// [이름, 프레임 수] 목록을 순서대로, 마지막에서 멈춤
+function hold(list, t) {
+  let acc = 0;
+  for (const e of list) { acc += fw(e); if (t <= acc) return fid(e); }
+  return fid(list[list.length - 1]);
+}
+function animDef(r, who, name) {
+  const set = r.anim[who] || {};
+  let a = set[name];
+  // 시트가 아직 없는 동작은 fallback 동작으로
+  if (a && a.fallback && !r.assets.frames[fid((a.frames || [])[0])]) a = set[a.fallback];
+  return a || null;
+}
+function phased(a, keys, t, lens) {
+  let t0 = 0;
+  for (let i = 0; i < keys.length; i++) {
+    if (t <= t0 + lens[i] || i === keys.length - 1) return pick(a[keys[i]], (t - t0 - 1) / Math.max(1, lens[i]));
+    t0 += lens[i];
+  }
+}
+
+function playerFrameId(r, s) {
+  const p = s.player, P = s.data.player;
+  const A = (n) => animDef(r, 'player', n);
+  let a;
+  switch (p.state) {
+    case 'idle': a = A('idle'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
+    case 'walk': a = A('walk'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
+    case 'guard':
+      if (r.parryGlow > 4 && (a = A('parry'))) return pick(a.frames, 1 - (r.parryGlow - 4) / 16);
+      if (r.blockT > 0 && (a = A('blocked'))) return pick(a.frames, 1 - r.blockT / 9);
+      a = A('guard'); return a && hold(a.hold, p.t);
+    case 'attack': {
+      a = A('attack' + p.combo); const d = P.attacks[p.combo];
+      return a && phased(a, ['startup', 'active', 'recovery'], p.t, [d.startup, d.active + 3, d.recovery - 3]);
+    }
+    case 'counter': {
+      a = A('counter'); const d = P.counter;
+      return a && phased(a, ['startup', 'active', 'recovery'], p.t, [d.startup, d.active + 2, d.recovery - 2]);
+    }
+    case 'deflected': a = A('deflected'); return a && pick(a.frames, p.t / P.deflected.duration);
+    case 'hurt': a = A('hurt'); return a && pick(a.frames, p.t / P.hurt.duration);
+    case 'roll': a = A('roll'); return a && pick(a.frames, p.t / P.roll.duration);
+  }
+  return null;
+}
+
+function bossFrameId(r, s) {
+  const b = s.boss, B = s.data.boss;
+  const A = (n) => animDef(r, 'boss', n);
+  let a;
+  if (b.state === 'attack') {
+    const ph = bossHitPhase(b), h = ph.hit;
+    a = A(h.anim || h.pose);
+    return a && phased(a, ['windup', 'active', 'recover'], b.t, [h.windup, h.active, h.recover]);
+  }
+  switch (b.state) {
+    case 'idle': a = A('idle'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
+    case 'walk': a = A('walk'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
+    case 'guard': a = A('guard'); return a && hold(a.hold, b.t);
+    case 'parried': a = A('parried'); return a && pick(a.frames, b.t / B.recoilDuration);
+  }
+  return null;
 }
 
 // 발 기준으로 회전·늘림·흰빛 깜빡임까지 적용해 스프라이트를 그린다
@@ -224,6 +329,15 @@ function drawSprite(g, sp, x, y, facing, o = {}) {
 
 function drawPlayer(r, g, s) {
   const p = s.player, G = s.data.arena.groundY, P = s.data.player;
+  // 그려진 프레임이 있으면 그대로 보여 준다 (코드로 기울이거나 늘리지 않음)
+  const fr = r.assets.frames[playerFrameId(r, s)];
+  if (fr) {
+    const face = p.state === 'roll' ? p.rollDir : p.facing;
+    // 보스의 검은 실루엣과 겹쳐도 보이도록 옅은 테두리 빛을 두른다
+    for (const [ox, oy] of [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6]]) drawSprite(g, { ...fr, canvas: fr.white, white: null }, p.x + ox, G + oy, face, { alpha: 0.5 });
+    drawSprite(g, fr, p.x, G, face, { flash: r.playerFlash / 10, tint: 'red' });
+    return;
+  }
   const name = poseName(s, 'player');
   const sp = r.assets.sprites[name] || r.assets.sprites.player_idle;
   if (!sp) {
@@ -231,7 +345,7 @@ function drawPlayer(r, g, s) {
     drawPlayerBody(r, g, s, p.x, G, {});
     return;
   }
-  const f = p.facing, A = P.attack;
+  const f = p.facing, A = P.attacks[p.combo] || P.attacks[0];
   const o = { alpha: 1, flash: r.playerFlash / 10, tint: 'red' };
   if (p.state === 'idle') { o.sy = 1 + Math.sin(r.time * 0.06) * 0.015; }
   else if (p.state === 'walk') { o.dy = -Math.abs(Math.sin(s.frame * 0.25)) * 3; o.rot = Math.sign(p.moving) * 0.06; }
@@ -309,7 +423,7 @@ function drawPlayerBody(r, g, s, x, y, o) {
   }
   g.scale(f, 1);
   let lean = 0, sword = 0.7, shieldX = 8, shieldY = -40, crouch = 0, handY = -38;
-  const A = P.attack;
+  const A = P.attacks[p.combo] || P.attacks[0];
   if (p.state === 'attack') {
     const k = p.t <= A.startup ? p.t / A.startup : 1;
     sword = lerp(-1.9, 0.05, ease(k)); lean = 0.12 * k; shieldX = 2;
@@ -344,6 +458,8 @@ function drawPlayerBody(r, g, s, x, y, o) {
 
 function drawBoss(r, g, s) {
   const b = s.boss, G = s.data.arena.groundY;
+  const fr = r.assets.frames[bossFrameId(r, s)];
+  if (fr) { drawSprite(g, fr, b.x, G, b.facing, { flash: r.bossFlash / 6 }); return; }
   const name = poseName(s, 'boss');
   const sp = r.assets.sprites[name] || r.assets.sprites.boss_idle;
   const ph = bossHitPhase(b);
@@ -475,7 +591,13 @@ function drawFx(r, g) {
   for (const p of r.fx) {
     const k = p.life / p.max;
     g.save();
-    if (p.kind === 'shard') {
+    if (p.kind === 'sheet') {
+      const n = p.frames.length, i = Math.min(n - 1, Math.floor((1 - k) * n));
+      const f = r.assets.frames[`${p.sheet}:${p.frames[i]}`];
+      const sc = p.size / f.w;
+      g.translate(p.x, p.y); g.scale(p.flip ? -sc : sc, sc);
+      g.drawImage(f.canvas, -f.w / 2, -f.h / 2, f.w, f.h);
+    } else if (p.kind === 'shard') {
       g.strokeStyle = p.color; g.globalAlpha = k; g.lineWidth = 2;
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 2, p.y - p.vy * 2); g.stroke();
     } else if (p.kind === 'burst') {
@@ -524,6 +646,7 @@ export function tickFx(r) {
   }
   r.fx = keep;
   if (r.parryGlow > 0) r.parryGlow--;
+  if (r.blockT > 0) r.blockT--;
   r.shake *= 0.85; r.vignette *= 0.9; r.flash *= 0.85; r.zoom *= 0.86;
   if (r.bossFlash > 0) r.bossFlash--;
   if (r.playerFlash > 0) r.playerFlash--;
@@ -537,9 +660,9 @@ function drawHitboxes(g, s) {
     g.fillStyle = ph.phase === 'active' ? 'rgba(255,0,0,0.35)' : 'rgba(255,220,0,0.12)';
     g.fillRect(Math.min(x0, x1), G - 160, Math.abs(x1 - x0), 160);
   }
-  if (p.state === 'attack') {
+  if (p.state === 'attack' || p.state === 'counter') {
     g.fillStyle = 'rgba(0,200,255,0.25)';
-    const x1 = p.x + p.facing * P.attack.range;
+    const x1 = p.x + p.facing * (p.state === 'counter' ? P.counter : P.attacks[p.combo]).range;
     g.fillRect(Math.min(p.x, x1), G - 70, Math.abs(x1 - p.x), 70);
   }
 }
@@ -630,8 +753,18 @@ function drawControls(r, g, s, view, ui) {
   for (const bt of buttonLayout(view)) {
     const down = st.held[bt.id];
     let ring = 'rgba(234,228,216,0.7)', glow = null;
-    if (bt.id === 'attack' && s.boss.state === 'stagger') { ring = C.gold; glow = C.gold; }
+    const hinted = s.hint === bt.id;
+    if (hinted) { ring = C.gold; glow = C.gold; }
     if (bt.id === 'guard' && r.parryGlow > 0) { ring = C.gold; glow = C.gold; }
+    if (hinted && s.timeScale < 1) {
+      // 첫 수업: 눌러야 할 버튼으로 금빛 고리가 모여든다
+      const k = (r.time % 40) / 40;
+      g.save(); g.strokeStyle = C.gold; g.lineWidth = 3; g.globalAlpha = k;
+      g.beginPath(); g.arc(bt.x, bt.y, bt.r * (2.1 - 1.0 * k), 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(242,179,61,0.22)'; g.globalAlpha = 1;
+      g.beginPath(); g.arc(bt.x, bt.y, bt.r, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
     if (bt.id === 'heal' && s.player.flasks <= 0) ring = 'rgba(234,228,216,0.25)';
     g.save();
     if (glow) { g.shadowColor = glow; g.shadowBlur = 18; }

@@ -9,6 +9,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 const SETTINGS_KEY = 'p3-settings';
+const LESSON_KEY = 'p3-lesson-done';
 const settings = Object.assign(
   { parryWindow: null, deadzone: 0.2, analog: false, hitbox: false, sound: true, vibrate: true },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
@@ -47,18 +48,20 @@ canvas.addEventListener('pointerdown', (e) => {
 
 async function loadJson(path) { return (await fetch(path, { cache: 'no-cache' })).json(); }
 
-const [player, boss, arena, assets] = await Promise.all([
-  loadJson('data/player.json'), loadJson('data/knight.json'), loadJson('data/arena.json'), loadAssets(),
+const [player, boss, arena, anim, assets] = await Promise.all([
+  loadJson('data/player.json'), loadJson('data/knight.json'), loadJson('data/arena.json'), loadJson('data/anim.json'), loadAssets(),
 ]);
 const baseData = { player, boss, arena };
-const renderer = createRenderer(ctx, assets);
+const renderer = createRenderer(ctx, assets, anim);
 let game;
 let seed = Number(params.get('seed')) || (Date.now() % 100000);
 
 function newGame() {
   const data = structuredClone(baseData);
   if (settings.parryWindow) data.player.guard.parryWindow = settings.parryWindow;
-  game = createGame(data, seed++);
+  // 첫 수업(느린 시간 + 버튼 안내)은 한 번 성공할 때까지만. ?lesson 으로 다시 볼 수 있다.
+  const lesson = params.has('lesson') || !localStorage.getItem(LESSON_KEY);
+  game = createGame(data, seed++, { lesson });
   resetFx(renderer);
   window.__game = game;
 }
@@ -78,13 +81,16 @@ const DT = 1000 / FPS;
 const speed = Number(params.get('speed')) || 1; // 디버그용 느리게 보기 (?speed=0.2)
 window.__debug = { speed };
 function frame(now) {
-  acc += Math.min(250, now - last) * window.__debug.speed; last = now;
+  acc += Math.min(250, now - last) * window.__debug.speed * (game.timeScale || 1); last = now;
   if (!panel.hidden) acc = 0; // 설정창이 열려 있으면 일시정지
   while (acc >= DT) {
     const inp = input.poll();
     ui.lastMove = inp.moveX;
     step(game, inp);
-    if (game.events.length) { pushEvents(renderer, game, game.events); audio.play(game.events); }
+    if (game.events.length) {
+      pushEvents(renderer, game, game.events); audio.play(game.events);
+      if (game.events.some((e) => e.type === 'lessonDone')) localStorage.setItem(LESSON_KEY, '1');
+    }
     tickFx(renderer);
     acc -= DT;
   }

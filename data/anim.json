@@ -1,0 +1,33 @@
+{
+  "_note": "동작별 프레임 목록. 프레임 이름 = '<시트>:<번호>' (assets/manifest.json의 sheets). 항목은 이름만 쓰거나 [이름, 비중]. loop = 한 바퀴 프레임 수(60fps). startup/active/recovery, windup/active/recover는 각 구간 길이(data의 수치)에 비중대로 나눠 보여 준다. hold = [이름, 프레임 수]를 순서대로 보여 주고 마지막 그림에서 멈춘다. 시트가 없으면 옛 정지 그림으로 대체된다.",
+  "player": {
+    "idle": { "loop": 48, "frames": ["player_a:0", "player_a:1", "player_a:2", "player_a:3"] },
+    "walk": { "loop": 36, "frames": ["player_walk:0", "player_walk:1", "player_walk:2", "player_walk:3", "player_walk:4", "player_walk:5"], "fallback": "idle" },
+    "guard": { "hold": [["player_a:4", 3], ["player_a:5", 1]] },
+    "parry": { "frames": [["player_c:3", 1], ["player_c:4", 2]] },
+    "blocked": { "frames": ["player_d:4"] },
+    "attack0": { "startup": ["player_b:0"], "active": ["player_b:1"], "recovery": ["player_b:2"] },
+    "attack1": { "startup": ["player_b:3"], "active": ["player_b:4"], "recovery": ["player_b:5"] },
+    "attack2": { "startup": ["player_c:0"], "active": ["player_c:1"], "recovery": ["player_c:2"] },
+    "counter": { "startup": ["player_d:0"], "active": ["player_d:1"], "recovery": [["player_d:2", 1], ["player_d:3", 1]] },
+    "deflected": { "frames": ["player_d:5"] },
+    "hurt": { "frames": ["player_c:5"] },
+    "roll": { "frames": ["player_roll:0", "player_roll:1", "player_roll:2", "player_roll:3", "player_roll:4", "player_roll:5"] }
+  },
+  "boss": {
+    "idle": { "loop": 72, "frames": ["boss_idle:0", "boss_idle:1", "boss_idle:2", "boss_idle:3"] },
+    "walk": { "loop": 56, "frames": ["boss_walk:0", "boss_walk:1", "boss_walk:2", "boss_walk:3"], "fallback": "idle" },
+    "slash": {
+      "windup": [["boss_slash_a:0", 2], ["boss_slash_a:1", 2], ["boss_slash_a:2", 3], ["boss_slash_a:3", 1.6]],
+      "active": ["boss_slash_b:0"],
+      "recover": [["boss_slash_b:0", 1], ["boss_slash_b:1", 4], ["boss_slash_b:2", 2.5], ["boss_slash_b:3", 2.5]]
+    },
+    "guardCounter": {
+      "windup": [["boss_react:1", 1], ["boss_slash_a:2", 2], ["boss_slash_a:3", 1.1]],
+      "active": ["boss_slash_b:0"],
+      "recover": [["boss_slash_b:0", 1], ["boss_slash_b:1", 4], ["boss_slash_b:2", 2.5], ["boss_slash_b:3", 2.5]]
+    },
+    "guard": { "hold": [["boss_react:0", 6], ["boss_react:1", 1]] },
+    "parried": { "frames": [["boss_react:2", 1.2], ["boss_react:3", 2]] }
+  }
+}

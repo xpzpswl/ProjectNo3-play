@@ -1,38 +1,38 @@
 {
-  "_note": "첫 보스 '성벽의 기사'. 공격은 hits 배열을 순서대로 수행. reach는 보스 중심에서 앞쪽 거리. blockable=false면 가드·패링 불가(붉은 경고).",
+  "_note": "튜토리얼 보스 '성벽의 기사' (1페이즈). 공격은 hits 배열을 순서대로 수행. reach는 보스 중심에서 앞쪽 거리. blockable=false면 가드·패링 불가. enabled=false인 공격은 새 프레임 그림이 준비되면 켠다. special=true는 무작위로 고르지 않는 공격.",
   "name": "성벽의 기사",
-  "maxHp": 700,
-  "halfWidth": 58,
+  "maxHp": 400,
+  "halfWidth": 72,
   "height": 190,
   "walkSpeed": 1.5,
   "preferDist": 170,
   "startCooldown": 70,
   "postureMax": 100,
-  "postureDecayDelay": 90,
-  "postureDecay": 0.25,
+  "postureDecayDelay": 120,
+  "postureDecay": 0.15,
   "staggerDuration": 200,
   "getupDuration": 70,
   "staggerRecoverPosture": 0.5,
-  "deathblowRatio": 0.3,
+  "deathblowRatio": 1,
   "attacks": {
     "slash": {
       "weight": 3,
       "minDist": 0,
       "maxDist": 235,
-      "cooldown": 40,
+      "cooldown": 50,
       "hits": [
         {
           "pose": "slash",
-          "windup": 34,
-          "active": 5,
-          "recover": 36,
+          "windup": 50,
+          "active": 6,
+          "recover": 40,
           "reachMin": 0,
           "reach": 215,
           "damage": 22,
           "windupMove": 0.5,
           "lunge": 3,
           "blockable": true,
-          "parryPosture": 20
+          "parryPosture": 14
         }
       ]
     },
@@ -68,7 +68,8 @@
           "blockable": true,
           "parryPosture": 22
         }
-      ]
+      ],
+      "enabled": false
     },
     "thrust": {
       "weight": 2,
@@ -89,7 +90,8 @@
           "blockable": true,
           "parryPosture": 30
         }
-      ]
+      ],
+      "enabled": false
     },
     "smash": {
       "weight": 2,
@@ -110,7 +112,48 @@
           "blockable": false,
           "parryPosture": 0
         }
+      ],
+      "enabled": false
+    },
+    "guardCounter": {
+      "special": true,
+      "weight": 0,
+      "minDist": 0,
+      "maxDist": 9999,
+      "cooldown": 45,
+      "hits": [
+        {
+          "pose": "slash",
+          "anim": "guardCounter",
+          "windup": 34,
+          "active": 6,
+          "recover": 36,
+          "reachMin": 0,
+          "reach": 215,
+          "damage": 18,
+          "windupMove": 0.3,
+          "lunge": 3,
+          "blockable": true,
+          "parryPosture": 16
+        }
       ]
     }
+  },
+  "recoilDuration": 44,
+  "guard": {
+    "hitsBefore": 2,
+    "hold": 12,
+    "resetFrames": 120,
+    "counter": "guardCounter"
+  },
+  "recoilCooldown": 25,
+  "lesson": {
+    "slowFrames": 10,
+    "parrySlow": 0.15,
+    "counterSlow": 0.3
+  },
+  "armor": {
+    "damage": 0.5,
+    "posture": 0.25
   }
 }

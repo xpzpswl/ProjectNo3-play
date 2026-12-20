@@ -55,10 +55,25 @@ export function createAudio(settings) {
       tone(420, 0.2, { type: 'triangle', vol: 0.15 });
       tone(110, 0.15, { vol: 0.5, to: 60 });
     },
-    hit() {
-      noise(0.14, { vol: 0.5, type: 'lowpass', freq: 5000, to: 600 });
-      tone(140, 0.12, { vol: 0.45, to: 60 });
+    hit({ weak, kind, combo } = {}) {
+      if (weak) { // 갑옷에 막힌 얕은 타격
+        noise(0.07, { vol: 0.3, freq: 1800, q: 3 });
+        tone(520, 0.08, { type: 'triangle', vol: 0.1 });
+        return;
+      }
+      const big = kind === 'counter' || combo === 2;
+      noise(big ? 0.2 : 0.14, { vol: big ? 0.7 : 0.5, type: 'lowpass', freq: 5000, to: 600 });
+      tone(big ? 110 : 140, big ? 0.2 : 0.12, { vol: big ? 0.6 : 0.45, to: 50 });
+      if (kind === 'counter') for (const [f, v] of [[1760, 0.14], [2640, 0.08]]) tone(f, 0.5, { vol: v });
     },
+    // 보스가 내 공격을 튕겨냄: 무겁고 둔한 쇳소리
+    clang() {
+      noise(0.1, { vol: 0.8, type: 'highpass', freq: 1500 });
+      for (const [f, v, d] of [[620, 0.3, 0.5], [932, 0.2, 0.4], [1480, 0.12, 0.3]]) tone(f, d, { type: 'triangle', vol: v });
+      tone(120, 0.2, { vol: 0.6, to: 55 });
+    },
+    pcounter() { noise(0.16, { vol: 0.35, freq: 1500, to: 5000, q: 2, attack: 0.02 }); },
+    lessonDone() { for (const [f, at] of [[880, 0], [1320, 0.1]]) tone(f, 0.6, { vol: 0.1, at }); },
     playerHit() {
       noise(0.2, { vol: 0.7, type: 'lowpass', freq: 2000, to: 200 });
       tone(90, 0.25, { vol: 0.6, to: 40, type: 'triangle' });
@@ -93,7 +108,7 @@ export function createAudio(settings) {
     bossDead() { tone(70, 2, { vol: 0.6, to: 30 }); noise(1.2, { vol: 0.4, type: 'lowpass', freq: 400, to: 60 }); },
   };
 
-  const VIBE = { parry: 35, block: 15, playerHit: 70, deathblow: [50, 40, 120], stagger: 40, shockwave: 50 };
+  const VIBE = { parry: 35, clang: 30, block: 15, playerHit: 70, deathblow: [50, 40, 120], stagger: 40, shockwave: 50 };
 
   function play(events) {
     for (const e of events) {

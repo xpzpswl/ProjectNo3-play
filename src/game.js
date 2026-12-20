@@ -16,7 +16,7 @@ export function emptyInput() {
   return { moveX: 0, guard: false, guardPressed: false, attack: false, roll: false, heal: false };
 }
 
-export function createGame(data, seed = 1) {
+export function createGame(data, seed = 1, opts = {}) {
   const P = data.player, B = data.boss, A = data.arena;
   return {
     data, frame: 0, hitstop: 0, result: null, resultTimer: 0,
@@ -26,13 +26,17 @@ export function createGame(data, seed = 1) {
       state: 'idle', t: 0, flasks: P.heal.flasks,
       guardStart: -9999, lastGuardPress: -9999, parryEligible: false,
       hitDone: false, buffer: null, kb: 0, rollDir: 1, moving: 0,
+      combo: 0, counterUntil: -9999,
     },
     boss: {
       x: A.bossStart, facing: -1, hp: B.maxHp, maxHp: B.maxHp,
       posture: 0, postureMax: B.postureMax, lastPostureGain: -9999,
       state: 'idle', t: 0, attack: null, hitIndex: 0, hitDone: false,
       cooldown: B.startCooldown, history: [], recoil: 0, kbx: 0,
+      guardCount: 0, lastHitFrame: -9999,
     },
+    // 첫 수업: 'parry'(패링 안내) → 'counter'(반격 안내) → null(끝)
+    lesson: opts.lesson ? 'parry' : null, timeScale: 1, hint: null,
   };
 }
 
@@ -57,7 +61,7 @@ export function playerInvincible(s) {
 // ---- 한 프레임 진행 ----
 export function step(s, input) {
   s.events = [];
-  if (s.result) { s.resultTimer++; return s; }
+  if (s.result) { s.resultTimer++; s.timeScale = 1; s.hint = null; return s; }
   bufferInput(s, input);
   if (s.hitstop > 0) { s.hitstop--; return s; }
   s.frame++;
@@ -65,7 +69,32 @@ export function step(s, input) {
   updateBoss(s);
   resolveBodies(s);
   checkEnd(s);
+  updateLesson(s);
   return s;
+}
+
+// 첫 수업의 느린 시간과 버튼 안내. timeScale은 바깥 루프가 시간 진행에 곱한다.
+function updateLesson(s) {
+  const p = s.player, b = s.boss, P = s.data.player, T = s.data.boss.lesson;
+  s.timeScale = 1; s.hint = null;
+  if (p.state === 'dead' || b.state === 'dead') return;
+  const counterOpen = s.frame <= p.counterUntil && p.state !== 'counter';
+  if (counterOpen) s.hint = 'attack'; // 반격 기회는 항상 버튼으로 알려 준다
+  if (b.state === 'stagger') s.hint = 'attack';
+  if (!s.lesson) return;
+  if (s.lesson === 'counter') {
+    if (counterOpen) s.timeScale = T.counterSlow;
+    else if (p.state !== 'counter') s.lesson = 'parry'; // 기회를 놓쳤으면 처음부터 다시
+    return;
+  }
+  const ph = bossHitPhase(b);
+  if (!ph || ph.phase !== 'windup' || !ph.hit.blockable) return;
+  const left = ph.hit.windup - b.t;
+  const d = Math.abs(p.x - b.x);
+  if (left > T.slowFrames || d > ph.hit.reach + 60) return;
+  s.hint = 'guard';
+  const parryReady = p.state === 'guard' && p.parryEligible && s.frame - p.guardStart <= P.guard.parryWindow;
+  if (!parryReady) s.timeScale = T.parrySlow;
 }
 
 function bufferInput(s, input) {
@@ -94,7 +123,14 @@ function faceBoss(s) {
 
 function startAction(s, action, input) {
   const p = s.player, P = s.data.player;
-  if (action === 'attack') { faceBoss(s); setP(p, 'attack'); p.hitDone = false; return true; }
+  if (action === 'attack') {
+    faceBoss(s); p.hitDone = false; p.combo = 0;
+    if (s.frame <= p.counterUntil) { // 패링 직후 → 반격
+      p.counterUntil = -9999; setP(p, 'counter');
+      if (s.lesson === 'counter') { s.lesson = null; emit(s, 'lessonDone', p.x, 0); }
+    } else setP(p, 'attack');
+    return true;
+  }
   if (action === 'roll') {
     const mx = input.moveX;
     p.rollDir = Math.abs(mx) > 0.01 ? Math.sign(mx) : -p.facing; // 중립이면 뒤로 물러남
@@ -126,15 +162,41 @@ function updatePlayer(s, input) {
       if (p.t >= P.hurt.duration) setP(p, 'idle');
       return;
     case 'attack': {
-      const a = P.attack, endActive = a.startup + a.active;
+      const a = P.attacks[p.combo], endActive = a.startup + a.active;
       if (p.t <= a.startup) p.x += p.facing * a.lunge;
-      if (p.t === a.startup + 1) emit(s, 'pswing', p.x, -P.height * 0.5);
-      if (p.t > a.startup && p.t <= endActive && !p.hitDone) tryHitBoss(s);
+      if (p.t === a.startup + 1) emit(s, 'pswing', p.x, -P.height * 0.5, { combo: p.combo });
+      if (p.t > a.startup && p.t <= endActive && !p.hitDone) {
+        tryHitBoss(s, a, 'attack');
+        if (p.state !== 'attack') return; // 튕겨남
+      }
       if (p.t > endActive) {
-        const act = takeBuffer(s, p.t > endActive + a.comboCancel ? ['roll', 'guard', 'attack'] : ['roll', 'guard']);
+        const canNext = p.combo < P.attacks.length - 1 && p.t > endActive + a.cancel;
+        const act = takeBuffer(s, canNext ? ['roll', 'guard', 'attack'] : ['roll', 'guard']);
+        if (act === 'attack') { p.combo++; faceBoss(s); setP(p, 'attack'); p.hitDone = false; return; }
         if (act && startAction(s, act, input)) return;
       }
       if (p.t >= endActive + a.recovery) setP(p, 'idle');
+      return;
+    }
+    case 'counter': {
+      const c = P.counter, endActive = c.startup + c.active;
+      if (p.t <= c.startup) p.x += p.facing * c.lunge;
+      if (p.t === c.startup + 1) emit(s, 'pcounter', p.x, -P.height * 0.5);
+      if (p.t > c.startup && p.t <= endActive && !p.hitDone) tryHitBoss(s, c, 'counter');
+      if (p.t > endActive + 6) {
+        const act = takeBuffer(s, ['roll', 'guard', 'attack']);
+        if (act && startAction(s, act, input)) return;
+      }
+      if (p.t >= endActive + c.recovery) setP(p, 'idle');
+      return;
+    }
+    case 'deflected': { // 보스 가드에 공격이 튕김
+      p.x += p.kb; p.kb *= 0.8;
+      if (p.t >= P.deflected.duration) {
+        setP(p, 'idle');
+        const act = takeBuffer(s, ['roll', 'guard']);
+        if (act) startAction(s, act, input);
+      }
       return;
     }
     case 'roll': {
@@ -184,11 +246,11 @@ function updatePlayer(s, input) {
   }
 }
 
-function tryHitBoss(s) {
+function tryHitBoss(s, atk, kind) {
   const p = s.player, b = s.boss, P = s.data.player, B = s.data.boss;
   if (b.state === 'dead') return;
   const rel = (b.x - p.x) * p.facing; // 보스 중심까지 앞쪽 거리
-  if (rel < -B.halfWidth || rel - B.halfWidth > P.attack.range) return;
+  if (rel < -B.halfWidth || rel - B.halfWidth > atk.range) return;
   p.hitDone = true;
   const hx = b.x - p.facing * B.halfWidth * 0.6, hy = -B.height * 0.5;
   if (b.state === 'stagger') {
@@ -200,11 +262,32 @@ function tryHitBoss(s) {
     else setB(b, 'getup');
     return;
   }
-  b.hp = Math.max(0, b.hp - P.attack.damage);
-  addPosture(s, P.attack.posture);
-  s.hitstop = P.hitstop.hit;
-  emit(s, 'hit', hx, hy);
-  if (b.hp <= 0) { setB(b, 'dead'); emit(s, 'bossDead', b.x, hy); }
+  // 보스 가드: 자세를 잡고 서 있을 때는 연속으로 몇 번 맞으면 다음 공격을 튕겨내고 반격한다.
+  // 빈틈(공격 회수 동작, 패링당해 밀려난 동안)과 반격기는 가드하지 않는다.
+  const standing = b.state === 'idle' || b.state === 'walk' || b.state === 'guard';
+  if (standing && kind !== 'counter') {
+    if (s.frame - b.lastHitFrame > B.guard.resetFrames) b.guardCount = 0;
+    if (b.state === 'guard' || b.guardCount >= B.guard.hitsBefore) {
+      b.guardCount = 0; b.facing = -p.facing;
+      if (b.state !== 'guard') setB(b, 'guard');
+      p.kb = -p.facing * P.deflected.knockback;
+      setP(p, 'deflected');
+      s.hitstop = P.hitstop.block;
+      emit(s, 'clang', hx, hy, { dir: p.facing });
+      return;
+    }
+    b.guardCount++;
+  }
+  // 빈틈이 아닐 때(서 있거나 공격을 준비하는 중)는 갑옷에 막혀 피해·체간이 적게 들어간다
+  const ph = bossHitPhase(b);
+  const open = kind === 'counter' || b.state === 'parried' || b.state === 'getup' || (ph && ph.phase === 'recover');
+  const dmg = open ? atk.damage : Math.round(atk.damage * B.armor.damage);
+  b.lastHitFrame = s.frame;
+  b.hp = Math.max(0, b.hp - dmg);
+  s.hitstop = kind === 'counter' ? P.hitstop.counter : P.hitstop.hit;
+  emit(s, 'hit', hx, hy, { kind, combo: p.combo, dir: p.facing, weak: !open });
+  if (b.hp <= 0) addPosture(s, b.postureMax); // 체력이 바닥나면 체간이 무너진다 (마무리는 처형으로)
+  else addPosture(s, open ? atk.posture : atk.posture * B.armor.posture);
 }
 
 function addPosture(s, amount) {
@@ -239,6 +322,13 @@ function updateBoss(s) {
       return;
     case 'getup':
       if (b.t >= B.getupDuration) { setB(b, 'idle'); b.cooldown = 30; }
+      return;
+    case 'parried': // 패링당해 밀려남 = 빈틈
+      if (b.t >= B.recoilDuration) { setB(b, 'idle'); b.cooldown = B.recoilCooldown; }
+      return;
+    case 'guard': // 튕겨낸 뒤 곧바로 반격
+      b.facing = toward;
+      if (b.t >= B.guard.hold) startBossAttack(s, B.guard.counter);
       return;
     case 'attack': {
       const ph = bossHitPhase(b);
@@ -279,15 +369,19 @@ function updateBoss(s) {
 
 function chooseAttack(s, d) {
   const b = s.boss, atks = s.data.boss.attacks;
-  const cands = [];
+  let cands = [];
+  const usable = [];
   for (const [id, a] of Object.entries(atks)) {
+    if (a.enabled === false || a.special) continue;
     if (d < a.minDist || d > a.maxDist) continue;
+    usable.push([id, a.weight]);
     let w = a.weight;
     const h = b.history;
     if (h[h.length - 1] === id) w *= 0.4;
     if (h[h.length - 1] === id && h[h.length - 2] === id) w = 0;
     if (w > 0) cands.push([id, w]);
   }
+  if (!cands.length) cands = usable; // 쓸 수 있는 공격이 그것뿐이면 반복도 허용
   if (!cands.length) return null;
   let r = rng(s) * cands.reduce((t, c) => t + c[1], 0);
   for (const [id, w] of cands) { r -= w; if (r <= 0) return id; }
@@ -297,8 +391,8 @@ function chooseAttack(s, d) {
 function startBossAttack(s, id) {
   const b = s.boss;
   b.attack = { id, ...s.data.boss.attacks[id] };
-  b.hitIndex = 0; b.hitDone = false; b.deflected = false;
-  b.history.push(id); if (b.history.length > 4) b.history.shift();
+  b.hitIndex = 0; b.hitDone = false; b.deflected = false; b.guardCount = 0;
+  if (!b.attack.special) b.history.push(id); if (b.history.length > 4) b.history.shift();
   setB(b, 'attack');
 }
 
@@ -318,7 +412,11 @@ function tryHitPlayer(s, hit) {
       p.kb = -p.facing * P.guard.parryKnockback; p.x += p.kb * 4;
       b.deflected = true; b.recoil = 18; b.kbx = -b.facing * 5;
       emit(s, 'parry', p.x + p.facing * 18, cy, { dir: b.facing });
+      p.counterUntil = s.frame + P.counter.window;
+      if (s.lesson === 'parry') s.lesson = 'counter';
+      const last = b.hitIndex + 1 >= b.attack.hits.length;
       addPosture(s, hit.parryPosture);
+      if (last && b.state === 'attack') { b.attack = null; setB(b, 'parried'); } // 마지막 타를 쳐내면 크게 밀려난다
     } else {
       p.hp = Math.max(0, p.hp - Math.round(hit.damage * P.guard.chipRatio));
       s.hitstop = P.hitstop.block;

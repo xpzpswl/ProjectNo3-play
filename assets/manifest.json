@@ -1,29 +1,151 @@
 {
-  "_note": "파일이 없으면 무시되고 도형으로 그려진다. characters.height = idle 포즈의 화면 높이(논리 px). facing = 원본 이미지가 바라보는 방향(1 오른쪽, -1 왼쪽). 포즈별 scale/dx/dy로 보정.",
+  "_note": "파일이 없으면 무시되고 도형으로 그려진다. characters.height = idle 포즈의 화면 높이(논리 px). facing = 원본 이미지가 바라보는 방향(1 오른쪽, -1 왼쪽). sprites = 한 장짜리 정지 포즈(아직 프레임 시트가 없는 동작용. *_idle은 크기 기준이라 남겨 둔다). 포즈별 scale/dx/dy로 보정.",
   "characters": {
-    "player": { "height": 78, "facing": 1 },
-    "boss": { "height": 200, "facing": -1 }
+    "player": {
+      "height": 78,
+      "facing": 1
+    },
+    "boss": {
+      "height": 200,
+      "facing": -1
+    }
   },
   "bg": {
-    "back": { "file": "bg/back.png", "parallax": 0.15 },
-    "mid": { "file": "bg/mid.png", "parallax": 0.45, "key": "magenta" }
+    "back": {
+      "file": "bg/back.png",
+      "parallax": 0.15
+    },
+    "mid": {
+      "file": "bg/mid.png",
+      "parallax": 0.45,
+      "key": "magenta"
+    }
   },
   "sprites": {
-    "player_idle": { "file": "sprites/player_idle.png" },
-    "player_attack": { "file": "sprites/player_attack.png" },
-    "player_guard": { "file": "sprites/player_guard.png" },
-    "player_roll": { "file": "sprites/player_roll.png" },
-    "player_hurt": { "file": "sprites/player_hurt.png" },
-    "player_heal": { "file": "sprites/player_heal.png" },
-    "player_dead": { "file": "sprites/player_dead.png" },
-    "boss_idle": { "file": "sprites/boss_idle.png" },
-    "boss_slash_windup": { "file": "sprites/boss_slash_windup.png" },
-    "boss_slash": { "file": "sprites/boss_slash.png" },
-    "boss_thrust_windup": { "file": "sprites/boss_thrust_windup.png" },
-    "boss_thrust": { "file": "sprites/boss_thrust.png" },
-    "boss_smash_windup": { "file": "sprites/boss_smash_windup.png" },
-    "boss_smash": { "file": "sprites/boss_smash.png" },
-    "boss_stagger": { "file": "sprites/boss_stagger.png" },
-    "boss_dead": { "file": "sprites/boss_dead.png" }
+    "player_idle": {
+      "file": "sprites/player_idle.png"
+    },
+    "player_heal": {
+      "file": "sprites/player_heal.png"
+    },
+    "player_dead": {
+      "file": "sprites/player_dead.png"
+    },
+    "boss_idle": {
+      "file": "sprites/boss_idle.png"
+    },
+    "boss_stagger": {
+      "file": "sprites/boss_stagger.png"
+    },
+    "boss_dead": {
+      "file": "sprites/boss_dead.png"
+    }
+  },
+  "_note_sheets": "sheets = 프레임 시트(한 장에 여러 포즈). cols×rows 격자, 프레임 이름은 '<id>:<번호>'. key: magenta(캐릭터) / black(효과). ref = {frame, height}: 그 프레임의 높이를 논리 px로 지정해 시트 전체 크기를 맞춘다. adjust = {번호: {dx, dy}} 프레임별 위치 보정.",
+  "sheets": {
+    "boss_idle": {
+      "file": "sheets/boss_idle.png",
+      "cols": 2,
+      "rows": 2,
+      "key": "magenta"
+    },
+    "boss_slash_a": {
+      "file": "sheets/boss_slash_a.png",
+      "cols": 2,
+      "rows": 2,
+      "key": "magenta"
+    },
+    "boss_slash_b": {
+      "file": "sheets/boss_slash_b.png",
+      "cols": 2,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 3,
+        "height": 205
+      }
+    },
+    "boss_react": {
+      "file": "sheets/boss_react.png",
+      "cols": 2,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 1,
+        "height": 200
+      }
+    },
+    "player_a": {
+      "file": "sheets/player_a.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "magenta"
+    },
+    "player_b": {
+      "file": "sheets/player_b.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "magenta"
+    },
+    "player_c": {
+      "file": "sheets/player_c.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 2,
+        "height": 72
+      }
+    },
+    "player_d": {
+      "file": "sheets/player_d.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 0,
+        "height": 68
+      }
+    },
+    "fx_parry": {
+      "file": "sheets/fx_parry.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "black"
+    },
+    "fx_hit": {
+      "file": "sheets/fx_hit.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "black"
+    },
+    "fx_clang": {
+      "file": "sheets/fx_clang.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "black"
+    },
+    "player_walk": {
+      "file": "sheets/player_walk.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "magenta"
+    },
+    "player_roll": {
+      "file": "sheets/player_roll.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 5,
+        "height": 58
+      }
+    },
+    "boss_walk": {
+      "file": "sheets/boss_walk.png",
+      "cols": 2,
+      "rows": 2,
+      "key": "magenta"
+    }
   }
 }
