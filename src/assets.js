@@ -34,8 +34,11 @@ export async function loadAssets(base = 'assets/') {
     const ref = keyed[`${ch}_idle`];
     const refH = ref ? ref.h : k.h;
     const scale = (conf.height || 100) / refH * (k.m.scale || 1);
+    // 메모리 절약: 화면 표시 크기의 약 2.5배 해상도로 줄여 보관 (고해상도 폰 대비)
+    const keep = Math.min(1, scale * 2.5);
+    const cv = keep < 1 ? resample(k.canvas, Math.round(k.w * keep), Math.round(k.h * keep)) : k.canvas;
     out.sprites[id] = {
-      canvas: k.canvas, w: k.w * scale, h: k.h * scale,
+      canvas: cv, white: tinted(cv, '#ffffff'), red: tinted(cv, '#ff5a4a'), w: k.w * scale, h: k.h * scale,
       ax: (k.footX / k.w), // 발 위치 (0~1)
       facing: conf.facing || 1,
       dx: k.m.dx || 0, dy: k.m.dy || 0,
@@ -96,4 +99,24 @@ function keyMagenta(img, crop) {
   out.width = w; out.height = h;
   out.getContext('2d').drawImage(c, minX, minY, w, h, 0, 0, w, h);
   return { canvas: out, w, h, footX };
+}
+
+// 같은 모양의 단색 실루엣 (맞을 때·패링 때 깜빡임용)
+function tinted(src, color) {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+function resample(src, w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, w); c.height = Math.max(1, h);
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, c.width, c.height);
+  return c;
 }

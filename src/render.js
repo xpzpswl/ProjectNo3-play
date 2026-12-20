@@ -9,12 +9,12 @@ const C = {
 };
 
 export function createRenderer(ctx, assets) {
-  return { ctx, assets, fx: [], shake: 0, vignette: 0, flash: 0, parryGlow: 0, camX: null, time: 0 };
+  return { ctx, assets, fx: [], shake: 0, vignette: 0, flash: 0, parryGlow: 0, camX: null, time: 0, bossFlash: 0, playerFlash: 0, zoom: 0, zx: 0, zy: 0 };
 }
 
 // 장면이 바뀌면(재도전) 렌더 전용 상태도 초기화
 export function resetFx(r) {
-  r.fx = []; r.shake = 0; r.vignette = 0; r.flash = 0; r.parryGlow = 0; r.camX = null;
+  r.fx = []; r.shake = 0; r.vignette = 0; r.flash = 0; r.parryGlow = 0; r.camX = null; r.bossFlash = 0; r.playerFlash = 0; r.zoom = 0;
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -24,12 +24,17 @@ export function pushEvents(r, s, events) {
   for (const e of events) {
     const y = G + e.y;
     if (e.type === 'parry') {
-      r.fx.push({ kind: 'burst', x: e.x, y, life: 16, max: 16, size: 70, color: '#fff6d8' });
-      for (let i = 0; i < 16; i++) {
-        const a = rand(0, Math.PI * 2), v = rand(3, 9);
-        r.fx.push({ kind: 'shard', x: e.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: rand(14, 26), max: 26, color: i % 3 ? C.gold : '#fff' });
+      r.fx.push({ kind: 'burst', x: e.x, y, life: 20, max: 20, size: 110, color: '#fffaf0' });
+      r.fx.push({ kind: 'ring', x: e.x, y, life: 16, max: 16, size: 90, color: '#fff3c4' });
+      r.fx.push({ kind: 'streak', x: e.x, y, life: 12, max: 12, color: '#ffffff' });
+      // 불꽃은 공격이 온 방향(보스 쪽)으로 부채꼴로 튄다
+      const back = e.dir ? -e.dir : 1;
+      for (let i = 0; i < 26; i++) {
+        const a = (back > 0 ? 0 : Math.PI) + rand(-1.1, 1.1) * (back > 0 ? 1 : -1) - 0.4, v = rand(4, 13);
+        r.fx.push({ kind: 'shard', x: e.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: rand(14, 30), max: 30, color: i % 3 ? C.gold : '#fff' });
       }
-      r.shake = Math.max(r.shake, 5); r.parryGlow = 20;
+      r.shake = Math.max(r.shake, 7); r.parryGlow = 20; r.flash = Math.max(r.flash, 0.28);
+      r.zoom = 0.07; r.zx = e.x; r.zy = y;
     } else if (e.type === 'block') {
       for (let i = 0; i < 8; i++) {
         const a = rand(0, Math.PI * 2), v = rand(2, 5);
@@ -37,11 +42,12 @@ export function pushEvents(r, s, events) {
       }
       r.shake = Math.max(r.shake, 3);
     } else if (e.type === 'hit') {
+      r.bossFlash = 6;
       r.fx.push({ kind: 'slash', x: e.x, y, life: 10, max: 10, ang: rand(-0.6, -0.2), color: '#e8e2d6' });
       for (let i = 0; i < 6; i++) r.fx.push({ kind: 'shard', x: e.x, y, vx: rand(-4, 4), vy: rand(-5, 1), life: rand(10, 18), max: 18, color: '#7a1b1f' });
       r.shake = Math.max(r.shake, 2);
     } else if (e.type === 'playerHit') {
-      r.vignette = 1; r.shake = Math.max(r.shake, 7);
+      r.vignette = 1; r.shake = Math.max(r.shake, 7); r.playerFlash = 10;
       for (let i = 0; i < 8; i++) r.fx.push({ kind: 'shard', x: e.x, y, vx: rand(-5, 5), vy: rand(-6, 0), life: rand(12, 20), max: 20, color: '#a51d22' });
     } else if (e.type === 'deathblow') {
       r.fx.push({ kind: 'burst', x: e.x, y, life: 30, max: 30, size: 160, color: '#ffe39a' });
@@ -50,7 +56,7 @@ export function pushEvents(r, s, events) {
         const a = rand(0, Math.PI * 2), v = rand(4, 12);
         r.fx.push({ kind: 'shard', x: e.x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(20, 40), max: 40, color: i % 2 ? C.gold : '#fff' });
       }
-      r.shake = 12; r.flash = 1;
+      r.shake = 12; r.flash = 1; r.zoom = 0.12; r.zx = e.x; r.zy = y; r.bossFlash = 10;
     } else if (e.type === 'stagger') {
       r.fx.push({ kind: 'ring', x: e.x, y, life: 24, max: 24, size: 120, color: C.gold });
       r.shake = Math.max(r.shake, 6);
@@ -86,6 +92,7 @@ export function render(r, s, view, ui) {
   drawBackground(r, g, w, h, r.camX, A);
   g.save();
   g.translate(-r.camX + sx, sy);
+  if (r.zoom > 0.002) { g.translate(r.zx, r.zy); g.scale(1 + r.zoom, 1 + r.zoom); g.translate(-r.zx, -r.zy); }
   drawBridge(r, g, A, h);
   if (ui.settings.hitbox) drawHitboxes(g, s);
   drawBoss(r, g, s);
@@ -198,33 +205,87 @@ function poseName(s, who) {
   return 'boss_' + b.state;
 }
 
-function drawSprite(g, sp, x, y, facing, opts = {}) {
+// 발 기준으로 회전·늘림·흰빛 깜빡임까지 적용해 스프라이트를 그린다
+function drawSprite(g, sp, x, y, facing, o = {}) {
   const flip = facing !== sp.facing;
   g.save();
-  g.translate(x + (flip ? -sp.dx : sp.dx), y + sp.dy + (opts.dy || 0));
-  if (opts.rot) g.rotate(opts.rot);
-  if (flip) g.scale(-1, 1);
-  if (opts.alpha !== undefined) g.globalAlpha = opts.alpha;
+  g.translate(x + (flip ? -sp.dx : sp.dx), y + sp.dy + (o.dy || 0));
+  if (o.spin) { g.translate(0, -sp.h / 2); g.rotate(o.spin); g.translate(0, sp.h / 2); }
+  if (o.rot) g.rotate(o.rot);
+  g.scale((o.sx || 1) * (flip ? -1 : 1), o.sy || 1);
+  if (o.alpha !== undefined) g.globalAlpha = o.alpha;
   g.drawImage(sp.canvas, -sp.ax * sp.w, -sp.h, sp.w, sp.h);
+  if (o.flash > 0.02 && sp.white) {
+    g.globalAlpha = Math.min(1, o.flash) * (o.alpha ?? 1);
+    g.drawImage(o.tint === 'red' ? sp.red : sp.white, -sp.ax * sp.w, -sp.h, sp.w, sp.h);
+  }
   g.restore();
 }
 
 function drawPlayer(r, g, s) {
-  const p = s.player, G = s.data.arena.groundY;
+  const p = s.player, G = s.data.arena.groundY, P = s.data.player;
   const name = poseName(s, 'player');
   const sp = r.assets.sprites[name] || r.assets.sprites.player_idle;
-  const inv = playerInvincible(s);
-  const bob = p.state === 'walk' ? Math.abs(Math.sin(s.frame * 0.25)) * -3 : 0;
-  // 구르기 잔상
-  if (p.state === 'roll') {
-    g.globalAlpha = 0.25;
-    drawPlayerBody(r, g, s, p.x - p.rollDir * 18, G, { ghost: true });
-    g.globalAlpha = 1;
+  if (!sp) {
+    if (p.state === 'roll') { g.globalAlpha = 0.25; drawPlayerBody(r, g, s, p.x - p.rollDir * 18, G, { ghost: true }); g.globalAlpha = 1; }
+    drawPlayerBody(r, g, s, p.x, G, {});
+    return;
   }
-  if (sp) drawSprite(g, sp, p.x, G, p.facing, { dy: bob, alpha: inv ? 0.7 : 1 });
-  else drawPlayerBody(r, g, s, p.x, G + bob, {});
+  const f = p.facing, A = P.attack;
+  const o = { alpha: 1, flash: r.playerFlash / 10, tint: 'red' };
+  if (p.state === 'idle') { o.sy = 1 + Math.sin(r.time * 0.06) * 0.015; }
+  else if (p.state === 'walk') { o.dy = -Math.abs(Math.sin(s.frame * 0.25)) * 3; o.rot = Math.sign(p.moving) * 0.06; }
+  else if (p.state === 'attack') {
+    const k = p.t / (A.startup + A.active);
+    o.rot = f * 0.08 * Math.min(1, k); o.sx = 1 + 0.06 * Math.max(0, 1 - Math.abs(k - 1));
+    if (p.t > A.startup && p.t <= A.startup + A.active + 4) drawPlayerSwoosh(g, p, G, (p.t - A.startup) / (A.active + 4));
+  } else if (p.state === 'guard') { o.sx = 1.03; o.sy = 0.97; if (r.parryGlow > 0) o.flash = Math.max(o.flash, r.parryGlow / 20); o.tint = r.parryGlow > 0 ? 'white' : 'red'; }
+  else if (p.state === 'roll') {
+    const k = p.t / P.roll.duration;
+    o.spin = p.rollDir * k * Math.PI * 2;
+    o.alpha = playerInvincible(s) ? 0.8 : 1;
+    for (let i = 1; i <= 2; i++) drawSprite(g, sp, p.x - p.rollDir * 16 * i, G, f, { ...o, spin: o.spin - p.rollDir * 0.5 * i, alpha: 0.18 / i });
+  } else if (p.state === 'hurt') { o.rot = -f * 0.18 * (1 - p.t / P.hurt.duration); }
+  else if (p.state === 'heal') { o.sy = 1 + Math.sin(p.t * 0.3) * 0.02; }
+  drawSprite(g, sp, p.x, G, f, o);
 }
 
+function drawPlayerSwoosh(g, p, G, k) {
+  if (k > 1) return;
+  g.save();
+  g.translate(p.x + p.facing * 6, G - 44); g.scale(p.facing, 1);
+  const a0 = -1.9, a1 = lerp(a0, 0.5, Math.min(1, k * 1.6));
+  g.globalAlpha = 0.85 * (1 - k);
+  g.fillStyle = '#f4efe2';
+  g.beginPath(); g.arc(0, 0, 66, a0, a1); g.arc(0, 0, 50, a1, a0, true); g.closePath(); g.fill();
+  g.restore();
+}
+
+// 보스 칼 궤적 (활성 구간 + 회수 초반)
+function drawBossTrail(g, s, ph, G) {
+  const b = s.boss;
+  let k;
+  if (ph.phase === 'active') k = ph.p;
+  else if (ph.phase === 'recover' && ph.p < 0.25) k = 1 + ph.p * 4;
+  else return;
+  const grow = Math.min(1, k), fade = k > 1 ? 2 - k : 1;
+  g.save();
+  g.translate(b.x + b.facing * 10, G - 105); g.scale(b.facing, 1);
+  const red = !ph.hit.blockable;
+  g.fillStyle = red ? 'rgba(255,80,60,1)' : 'rgba(236,232,222,1)';
+  g.shadowColor = red ? '#ff3b3b' : '#ffffff'; g.shadowBlur = 18;
+  g.globalAlpha = 0.75 * fade;
+  const reach = ph.hit.reach;
+  if (ph.hit.pose === 'thrust') {
+    const len = reach * grow;
+    g.beginPath(); g.moveTo(20, -4); g.lineTo(20 + len, 9); g.lineTo(20, 22); g.closePath(); g.fill();
+  } else {
+    const [a0, a1] = ph.hit.pose === 'smash' ? [-1.55, 1.0] : [-1.25, 0.5];
+    const R = reach * 0.82, ae = lerp(a0, a1, grow);
+    g.beginPath(); g.arc(0, 0, R, a0, ae); g.arc(0, 0, R - 38, ae, a0, true); g.closePath(); g.fill();
+  }
+  g.restore();
+}
 function lerp(a, b, t) { return a + (b - a) * t; }
 function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
@@ -285,14 +346,34 @@ function drawBoss(r, g, s) {
   const b = s.boss, G = s.data.arena.groundY;
   const name = poseName(s, 'boss');
   const sp = r.assets.sprites[name] || r.assets.sprites.boss_idle;
-  let dx = 0;
   const ph = bossHitPhase(b);
-  if (ph && ph.phase === 'windup' && ph.p > 0.65) dx = Math.sin(r.time * 1.7) * 1.5; // 공격 직전 떨림
-  if (sp) {
-    let rot = 0, dy = 0;
-    if (b.state === 'dead') { rot = -b.facing * Math.min(1, b.t / 50) * 0.15; }
-    drawSprite(g, sp, b.x + dx, G, b.facing, { rot, dy, alpha: b.state === 'dead' ? Math.max(0.15, 1 - b.t / 140) : 1 });
-  } else drawBossBody(r, g, s, b.x + dx, G);
+  if (!sp) {
+    let dx = 0;
+    if (ph && ph.phase === 'windup' && ph.p > 0.65) dx = Math.sin(r.time * 1.7) * 1.5;
+    drawBossBody(r, g, s, b.x + dx, G);
+    if (ph) drawBossTrail(g, s, ph, G);
+    return;
+  }
+  const f = b.facing;
+  const o = { rot: 0, dx: 0, sx: 1, sy: 1, flash: r.bossFlash / 6, alpha: 1 };
+  let ghosts = 0;
+  if (b.state === 'idle') o.sy = 1 + Math.sin(r.time * 0.045) * 0.012;
+  else if (b.state === 'walk') { o.dy = -Math.abs(Math.sin(s.frame * 0.12)) * 3; o.rot = f * 0.025; }
+  else if (ph && ph.phase === 'windup') {
+    const k = ease(ph.p);
+    o.rot = -f * 0.08 * k;                    // 뒤로 젖힘
+    o.sx = 1 + 0.03 * k; o.sy = 1 - 0.035 * k; // 힘 모으기
+    if (ph.p > 0.62) o.dx = Math.sin(r.time * 1.9) * 2.2 * (ph.p - 0.62) / 0.38; // 직전 떨림
+  } else if (ph && ph.phase === 'active') {
+    const k = ph.p;
+    o.rot = f * 0.07 * (1 - k); o.dx = f * 16 * (1 - k); o.sx = 1.05; o.sy = 0.97; ghosts = 2;
+  } else if (ph && ph.phase === 'recover' && ph.p < 0.2) { ghosts = 1; }
+  else if (b.state === 'stagger') { o.rot = f * 0.03 * Math.sin(r.time * 0.08); }
+  else if (b.state === 'dead') { o.rot = -f * Math.min(1, b.t / 50) * 0.15; o.alpha = Math.max(0.15, 1 - b.t / 140); }
+  if (b.recoil > 0) { const k = b.recoil / 18; o.rot += -f * 0.16 * k; o.flash = Math.max(o.flash, k * 0.9); }
+  for (let i = ghosts; i >= 1; i--) drawSprite(g, sp, b.x + o.dx - f * 26 * i, G, f, { ...o, flash: 0, alpha: 0.22 / i });
+  drawSprite(g, sp, b.x + o.dx, G, f, o);
+  if (ph) drawBossTrail(g, s, ph, G);
 }
 
 function swordPose(s) {
@@ -411,6 +492,10 @@ function drawFx(r, g) {
       const L = p.big ? 140 : 50;
       g.translate(p.x, p.y); g.rotate(p.ang);
       g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke();
+    } else if (p.kind === 'streak') {
+      g.globalAlpha = k; g.fillStyle = p.color; g.shadowColor = '#fff'; g.shadowBlur = 20;
+      const L = 160 * (1.3 - k * 0.3);
+      g.beginPath(); g.moveTo(p.x - L, p.y); g.lineTo(p.x, p.y - 3 * k); g.lineTo(p.x + L, p.y); g.lineTo(p.x, p.y + 3 * k); g.closePath(); g.fill();
     } else if (p.kind === 'ring') {
       g.globalAlpha = k; g.strokeStyle = p.color; g.lineWidth = 4;
       g.beginPath(); g.arc(p.x, p.y, p.size * (1 - k) + 10, 0, Math.PI * 2); g.stroke();
@@ -439,7 +524,9 @@ export function tickFx(r) {
   }
   r.fx = keep;
   if (r.parryGlow > 0) r.parryGlow--;
-  r.shake *= 0.85; r.vignette *= 0.9; r.flash *= 0.85;
+  r.shake *= 0.85; r.vignette *= 0.9; r.flash *= 0.85; r.zoom *= 0.86;
+  if (r.bossFlash > 0) r.bossFlash--;
+  if (r.playerFlash > 0) r.playerFlash--;
 }
 
 function drawHitboxes(g, s) {

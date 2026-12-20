@@ -3,13 +3,14 @@ import { createGame, step, FPS } from './game.js';
 import { createInput } from './input.js';
 import { createRenderer, render, pushEvents, resetFx, tickFx } from './render.js';
 import { loadAssets } from './assets.js';
+import { createAudio } from './audio.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 const SETTINGS_KEY = 'p3-settings';
 const settings = Object.assign(
-  { parryWindow: null, deadzone: 0.2, analog: false, hitbox: false },
+  { parryWindow: null, deadzone: 0.2, analog: false, hitbox: false, sound: true, vibrate: true },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
 );
 const params = new URLSearchParams(location.search);
@@ -30,6 +31,9 @@ window.addEventListener('resize', resize);
 resize();
 
 const input = createInput(canvas, view, settings);
+const audio = createAudio(settings);
+// 모바일 브라우저는 사용자 입력이 있어야 소리를 낼 수 있다
+for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => audio.unlock(), { capture: true });
 const ui = { settings, input, lastMove: 0, touchUsed: false };
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') {
@@ -61,6 +65,7 @@ function newGame() {
 newGame();
 window.__assets = assets;
 window.__renderer = renderer;
+window.__audio = audio;
 
 input.onTap = (x, y, key) => {
   if (game.result && game.resultTimer > 30) { newGame(); return true; }
@@ -79,7 +84,7 @@ function frame(now) {
     const inp = input.poll();
     ui.lastMove = inp.moveX;
     step(game, inp);
-    if (game.events.length) pushEvents(renderer, game, game.events);
+    if (game.events.length) { pushEvents(renderer, game, game.events); audio.play(game.events); }
     tickFx(renderer);
     acc -= DT;
   }
@@ -98,17 +103,22 @@ const dz = document.getElementById('set-dead');
 const dzv = document.getElementById('set-dead-v');
 const an = document.getElementById('set-analog');
 const hb = document.getElementById('set-hitbox');
+const snd = document.getElementById('set-sound');
+const vib = document.getElementById('set-vibrate');
 function syncPanel() {
   const w = settings.parryWindow || player.guard.parryWindow;
   pw.value = w; pwv.textContent = `${w}프레임 (${Math.round(w * 1000 / FPS)}ms)`;
   dz.value = settings.deadzone; dzv.textContent = `${Math.round(settings.deadzone * 100)}%`;
   an.checked = settings.analog; hb.checked = settings.hitbox;
+  snd.checked = settings.sound; vib.checked = settings.vibrate;
 }
 function save() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); syncPanel(); }
 pw.oninput = () => { settings.parryWindow = Number(pw.value); game.data.player.guard.parryWindow = settings.parryWindow; save(); };
 dz.oninput = () => { settings.deadzone = Number(dz.value); save(); };
 an.onchange = () => { settings.analog = an.checked; save(); };
 hb.onchange = () => { settings.hitbox = hb.checked; save(); };
+snd.onchange = () => { settings.sound = snd.checked; save(); };
+vib.onchange = () => { settings.vibrate = vib.checked; save(); };
 document.getElementById('btn-settings').onclick = () => { panel.hidden = !panel.hidden; syncPanel(); };
 document.getElementById('set-close').onclick = () => { panel.hidden = true; };
 document.getElementById('set-restart').onclick = () => { panel.hidden = true; newGame(); };

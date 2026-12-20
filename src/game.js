@@ -31,7 +31,7 @@ export function createGame(data, seed = 1) {
       x: A.bossStart, facing: -1, hp: B.maxHp, maxHp: B.maxHp,
       posture: 0, postureMax: B.postureMax, lastPostureGain: -9999,
       state: 'idle', t: 0, attack: null, hitIndex: 0, hitDone: false,
-      cooldown: B.startCooldown, history: [],
+      cooldown: B.startCooldown, history: [], recoil: 0, kbx: 0,
     },
   };
 }
@@ -98,7 +98,7 @@ function startAction(s, action, input) {
   if (action === 'roll') {
     const mx = input.moveX;
     p.rollDir = Math.abs(mx) > 0.01 ? Math.sign(mx) : -p.facing; // 중립이면 뒤로 물러남
-    setP(p, 'roll'); return true;
+    setP(p, 'roll'); emit(s, 'roll', p.x, 0); return true;
   }
   if (action === 'heal') {
     if (p.flasks <= 0) { emit(s, 'noFlask', p.x, 0); return false; }
@@ -128,6 +128,7 @@ function updatePlayer(s, input) {
     case 'attack': {
       const a = P.attack, endActive = a.startup + a.active;
       if (p.t <= a.startup) p.x += p.facing * a.lunge;
+      if (p.t === a.startup + 1) emit(s, 'pswing', p.x, -P.height * 0.5);
       if (p.t > a.startup && p.t <= endActive && !p.hitDone) tryHitBoss(s);
       if (p.t > endActive) {
         const act = takeBuffer(s, p.t > endActive + a.comboCancel ? ['roll', 'guard', 'attack'] : ['roll', 'guard']);
@@ -220,6 +221,7 @@ function addPosture(s, amount) {
 function updateBoss(s) {
   const b = s.boss, B = s.data.boss, p = s.player;
   b.t++;
+  if (b.recoil > 0) { b.recoil--; b.x += b.kbx; b.kbx *= 0.8; } // 패링·막기에 튕겨남
   // 체간 자연 회복 (체력이 낮을수록 느림)
   if (b.state !== 'stagger' && b.state !== 'dead' && s.frame - b.lastPostureGain > B.postureDecayDelay) {
     b.posture = Math.max(0, b.posture - B.postureDecay * (0.35 + 0.65 * b.hp / b.maxHp));
@@ -248,6 +250,7 @@ function updateBoss(s) {
         } else if (b.t < hit.windup * 0.6) b.facing = toward; // 예비동작 전반까지 방향 추적
         b.x += b.facing * (hit.windupMove || 0);
       } else if (ph.phase === 'active') {
+        if (b.t === hit.windup + 1) emit(s, 'swing', b.x, -B.height * 0.5, { pose: hit.pose });
         if (b.t === hit.windup + 1 && !hit.blockable) emit(s, 'shockwave', b.x + b.facing * (hit.reachMin || 0), 0, { dir: b.facing, reach: hit.reach - (hit.reachMin || 0) });
         if (!b.deflected) b.x += b.facing * hit.lunge; // 막히면 돌진 멈춤
         if (!b.hitDone) tryHitPlayer(s, hit);
@@ -313,15 +316,15 @@ function tryHitPlayer(s, hit) {
     if (parry) {
       s.hitstop = P.hitstop.parry;
       p.kb = -p.facing * P.guard.parryKnockback; p.x += p.kb * 4;
-      b.deflected = true;
-      emit(s, 'parry', p.x + p.facing * 18, cy);
+      b.deflected = true; b.recoil = 18; b.kbx = -b.facing * 5;
+      emit(s, 'parry', p.x + p.facing * 18, cy, { dir: b.facing });
       addPosture(s, hit.parryPosture);
     } else {
       p.hp = Math.max(0, p.hp - Math.round(hit.damage * P.guard.chipRatio));
       s.hitstop = P.hitstop.block;
       p.x -= p.facing * P.guard.blockKnockback * 4;
-      b.deflected = true;
-      emit(s, 'block', p.x + p.facing * 18, cy);
+      b.deflected = true; b.recoil = 8; b.kbx = -b.facing * 2;
+      emit(s, 'block', p.x + p.facing * 18, cy, { dir: b.facing });
       addPosture(s, Math.round(hit.parryPosture * 0.25));
     }
   } else {

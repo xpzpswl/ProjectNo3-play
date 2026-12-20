@@ -42,9 +42,9 @@
   },
   "hitstop": {
     "hit": 3,
-    "parry": 7,
+    "parry": 11,
     "block": 3,
     "playerHit": 6,
-    "deathblow": 18
+    "deathblow": 22
   }
 }
