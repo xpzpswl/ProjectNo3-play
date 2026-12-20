@@ -1,0 +1,50 @@
+{
+  "_note": "시간 단위는 60fps 프레임, 거리 단위는 논리 픽셀(화면 높이 540 기준)",
+  "maxHp": 100,
+  "halfWidth": 14,
+  "height": 74,
+  "walkSpeed": 3.0,
+  "inputBuffer": 10,
+  "attack": {
+    "startup": 6,
+    "active": 4,
+    "recovery": 16,
+    "comboCancel": 6,
+    "range": 72,
+    "damage": 12,
+    "posture": 7,
+    "lunge": 1.2
+  },
+  "guard": {
+    "parryWindow": 12,
+    "spamLockout": 24,
+    "minHold": 16,
+    "chipRatio": 0.25,
+    "walkRatio": 0.4,
+    "blockKnockback": 3,
+    "parryKnockback": 1.5
+  },
+  "roll": {
+    "duration": 28,
+    "iframeStart": 2,
+    "iframeEnd": 18,
+    "distance": 165
+  },
+  "heal": {
+    "flasks": 3,
+    "duration": 54,
+    "healAt": 34,
+    "amount": 45
+  },
+  "hurt": {
+    "duration": 20,
+    "knockback": 6
+  },
+  "hitstop": {
+    "hit": 3,
+    "parry": 7,
+    "block": 3,
+    "playerHit": 6,
+    "deathblow": 18
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "width": 1500,
+  "groundY": 400,
+  "viewHeight": 540,
+  "playerStart": 560,
+  "bossStart": 900,
+  "wallMargin": 30
+}

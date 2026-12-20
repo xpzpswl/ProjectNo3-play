@@ -1,0 +1,29 @@
+{
+  "_note": "파일이 없으면 무시되고 도형으로 그려진다. characters.height = idle 포즈의 화면 높이(논리 px). facing = 원본 이미지가 바라보는 방향(1 오른쪽, -1 왼쪽). 포즈별 scale/dx/dy로 보정.",
+  "characters": {
+    "player": { "height": 78, "facing": 1 },
+    "boss": { "height": 200, "facing": -1 }
+  },
+  "bg": {
+    "back": { "file": "bg/back.png", "parallax": 0.15 },
+    "mid": { "file": "bg/mid.png", "parallax": 0.45, "key": "magenta" }
+  },
+  "sprites": {
+    "player_idle": { "file": "sprites/player_idle.png" },
+    "player_attack": { "file": "sprites/player_attack.png" },
+    "player_guard": { "file": "sprites/player_guard.png" },
+    "player_roll": { "file": "sprites/player_roll.png" },
+    "player_hurt": { "file": "sprites/player_hurt.png" },
+    "player_heal": { "file": "sprites/player_heal.png" },
+    "player_dead": { "file": "sprites/player_dead.png" },
+    "boss_idle": { "file": "sprites/boss_idle.png" },
+    "boss_slash_windup": { "file": "sprites/boss_slash_windup.png" },
+    "boss_slash": { "file": "sprites/boss_slash.png" },
+    "boss_thrust_windup": { "file": "sprites/boss_thrust_windup.png" },
+    "boss_thrust": { "file": "sprites/boss_thrust.png" },
+    "boss_smash_windup": { "file": "sprites/boss_smash_windup.png" },
+    "boss_smash": { "file": "sprites/boss_smash.png" },
+    "boss_stagger": { "file": "sprites/boss_stagger.png" },
+    "boss_dead": { "file": "sprites/boss_dead.png" }
+  }
+}

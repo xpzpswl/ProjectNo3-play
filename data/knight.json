@@ -1,0 +1,116 @@
+{
+  "_note": "첫 보스 '성벽의 기사'. 공격은 hits 배열을 순서대로 수행. reach는 보스 중심에서 앞쪽 거리. blockable=false면 가드·패링 불가(붉은 경고).",
+  "name": "성벽의 기사",
+  "maxHp": 700,
+  "halfWidth": 58,
+  "height": 190,
+  "walkSpeed": 1.5,
+  "preferDist": 170,
+  "startCooldown": 70,
+  "postureMax": 100,
+  "postureDecayDelay": 90,
+  "postureDecay": 0.25,
+  "staggerDuration": 200,
+  "getupDuration": 70,
+  "staggerRecoverPosture": 0.5,
+  "deathblowRatio": 0.3,
+  "attacks": {
+    "slash": {
+      "weight": 3,
+      "minDist": 0,
+      "maxDist": 235,
+      "cooldown": 40,
+      "hits": [
+        {
+          "pose": "slash",
+          "windup": 34,
+          "active": 5,
+          "recover": 36,
+          "reachMin": 0,
+          "reach": 215,
+          "damage": 22,
+          "windupMove": 0.5,
+          "lunge": 3,
+          "blockable": true,
+          "parryPosture": 20
+        }
+      ]
+    },
+    "combo": {
+      "weight": 3,
+      "minDist": 0,
+      "maxDist": 225,
+      "cooldown": 50,
+      "hits": [
+        {
+          "pose": "slash",
+          "windup": 30,
+          "active": 5,
+          "recover": 10,
+          "reachMin": 0,
+          "reach": 205,
+          "damage": 18,
+          "windupMove": 0.5,
+          "lunge": 2.5,
+          "blockable": true,
+          "parryPosture": 16
+        },
+        {
+          "pose": "slash",
+          "windup": 18,
+          "active": 5,
+          "recover": 40,
+          "reachMin": 0,
+          "reach": 215,
+          "damage": 20,
+          "windupMove": 0.8,
+          "lunge": 3.5,
+          "blockable": true,
+          "parryPosture": 22
+        }
+      ]
+    },
+    "thrust": {
+      "weight": 2,
+      "minDist": 190,
+      "maxDist": 460,
+      "cooldown": 45,
+      "hits": [
+        {
+          "pose": "thrust",
+          "windup": 40,
+          "active": 12,
+          "recover": 40,
+          "reachMin": 0,
+          "reach": 230,
+          "damage": 26,
+          "windupMove": 0,
+          "lunge": 14,
+          "blockable": true,
+          "parryPosture": 30
+        }
+      ]
+    },
+    "smash": {
+      "weight": 2,
+      "minDist": 0,
+      "maxDist": 215,
+      "cooldown": 50,
+      "hits": [
+        {
+          "pose": "smash",
+          "windup": 54,
+          "active": 6,
+          "recover": 56,
+          "reachMin": 20,
+          "reach": 205,
+          "damage": 42,
+          "windupMove": 0.3,
+          "lunge": 2,
+          "blockable": false,
+          "parryPosture": 0
+        }
+      ]
+    }
+  }
+}

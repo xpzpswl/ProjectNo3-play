@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0e15">
+<title>성벽의 기사</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: system-ui, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  #btn-settings {
+    position: fixed; top: calc(76px * var(--ui-scale, 1)); left: 14px;
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(217,210,195,.5);
+    background: rgba(10,14,21,.55); color: #d9d2c3; font-size: 18px; line-height: 1; padding: 0;
+  }
+  #settings {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); max-height: 90vh; overflow: auto;
+    background: rgba(10,14,21,.94); color: #d9d2c3; border: 1px solid rgba(217,210,195,.35);
+    border-radius: 10px; padding: 14px 18px; width: min(360px, 86vw); font-size: 14px;
+  }
+  #settings label { display: block; margin: 10px 0; }
+  #settings input[type=range] { width: 100%; }
+  #settings .row { display: flex; gap: 8px; margin-top: 12px; }
+  #settings button { flex: 1; padding: 8px; background: #1c2430; color: #d9d2c3; border: 1px solid #44516a; border-radius: 6px; font-size: 14px; }
+  #settings small { color: #8d97a6; }
+  #rotate { display: none; position: fixed; inset: 0; background: #0a0e15; color: #d9d2c3; align-items: center; justify-content: center; text-align: center; font-size: 18px; line-height: 1.6; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<button id="btn-settings" aria-label="설정">⚙</button>
+<div id="settings" hidden>
+  <label>패링 판정 시간: <b id="set-parry-v"></b>
+    <input id="set-parry" type="range" min="4" max="24" step="1">
+    <small>길수록 쉬움. 폰 터치 지연을 감안해 조절.</small>
+  </label>
+  <label>조이스틱 데드존: <b id="set-dead-v"></b>
+    <input id="set-dead" type="range" min="0.05" max="0.5" step="0.05">
+  </label>
+  <label><input id="set-analog" type="checkbox"> 기울기에 따라 걷는 속도 (끄면 항상 같은 속도)</label>
+  <label><input id="set-hitbox" type="checkbox"> 판정 범위 보기</label>
+  <small>PC: A/D 이동 · J 공격 · K 가드(패링) · L/Space 구르기 · H 회복</small>
+  <div class="row"><button id="set-restart">다시 시작</button><button id="set-close">닫기</button></div>
+</div>
+<div id="rotate">화면을 가로로 돌려 주세요</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
