@@ -1,33 +1,329 @@
 {
-  "_note": "동작별 프레임 목록. 프레임 이름 = '<시트>:<번호>' (assets/manifest.json의 sheets). 항목은 이름만 쓰거나 [이름, 비중]. loop = 한 바퀴 프레임 수(60fps). startup/active/recovery, windup/active/recover는 각 구간 길이(data의 수치)에 비중대로 나눠 보여 준다. hold = [이름, 프레임 수]를 순서대로 보여 주고 마지막 그림에서 멈춘다. 시트가 없으면 옛 정지 그림으로 대체된다.",
+  "_note": "동작별 프레임 목록. 프레임 이름 = '<시트>:<번호>' (assets/manifest.json의 sheets). 항목은 이름만 쓰거나 [이름, 비중]. loop = 한 바퀴 프레임 수(60fps). startup/active/recovery, windup/active/recover는 각 구간 길이(data의 수치)에 비중대로 나눠 보여 준다. hold = [이름, 프레임 수]를 순서대로 보여 주고 마지막 그림에서 멈춘다. 시트가 없으면 옛 정지 그림으로 대체된다. blend = 각 프레임 길이 중 다음 프레임과 겹쳐 넘기는 비율(0~1), maxBlend = 겹침의 최대 길이(게임 프레임). 대기처럼 느린 반복은 blend 1로 계속 이어지게, 빠른 공격은 짧게.",
   "player": {
-    "idle": { "loop": 48, "frames": ["player_a:0", "player_a:1", "player_a:2", "player_a:3"] },
-    "walk": { "loop": 36, "frames": ["player_walk:0", "player_walk:1", "player_walk:2", "player_walk:3", "player_walk:4", "player_walk:5"], "fallback": "idle" },
-    "guard": { "hold": [["player_a:4", 3], ["player_a:5", 1]] },
-    "parry": { "frames": [["player_c:3", 1], ["player_c:4", 2]] },
-    "blocked": { "frames": ["player_d:4"] },
-    "attack0": { "startup": ["player_b:0"], "active": ["player_b:1"], "recovery": ["player_b:2"] },
-    "attack1": { "startup": ["player_b:3"], "active": ["player_b:4"], "recovery": ["player_b:5"] },
-    "attack2": { "startup": ["player_c:0"], "active": ["player_c:1"], "recovery": ["player_c:2"] },
-    "counter": { "startup": ["player_d:0"], "active": ["player_d:1"], "recovery": [["player_d:2", 1], ["player_d:3", 1]] },
-    "deflected": { "frames": ["player_d:5"] },
-    "hurt": { "frames": ["player_c:5"] },
-    "roll": { "frames": ["player_roll:0", "player_roll:1", "player_roll:2", "player_roll:3", "player_roll:4", "player_roll:5"] }
+    "idle": {
+      "loop": 48,
+      "frames": [
+        "player_a:0",
+        "player_a:1",
+        "player_a:2",
+        "player_a:3"
+      ],
+      "blend": 1,
+      "maxBlend": 99
+    },
+    "walk": {
+      "loop": 44,
+      "frames": [
+        "player_walk8:0",
+        "player_walk8:1",
+        "player_walk8:2",
+        "player_walk8:3",
+        "player_walk8:4",
+        "player_walk8:5",
+        "player_walk8:6",
+        "player_walk8:7"
+      ],
+      "blend": 0.7,
+      "maxBlend": 4,
+      "fallback": "idle"
+    },
+    "guard": {
+      "hold": [
+        [
+          "player_a:4",
+          3
+        ],
+        [
+          "player_a:5",
+          1
+        ]
+      ]
+    },
+    "parry": {
+      "frames": [
+        [
+          "player_combo_b:5",
+          0.5
+        ],
+        [
+          "player_combo_b:6",
+          1
+        ],
+        [
+          "player_combo_b:7",
+          2
+        ]
+      ]
+    },
+    "blocked": {
+      "frames": [
+        "player_d:4"
+      ]
+    },
+    "attack0": {
+      "startup": [
+        "player_combo_a:0"
+      ],
+      "active": [
+        [
+          "player_combo_a:1",
+          1
+        ],
+        [
+          "player_combo_a:2",
+          1.6
+        ]
+      ],
+      "recovery": [
+        "player_combo_a:3"
+      ]
+    },
+    "attack1": {
+      "startup": [
+        "player_combo_a:4"
+      ],
+      "active": [
+        [
+          "player_combo_a:5",
+          1
+        ],
+        [
+          "player_combo_a:6",
+          1.6
+        ]
+      ],
+      "recovery": [
+        "player_combo_a:7"
+      ]
+    },
+    "attack2": {
+      "startup": [
+        "player_combo_b:0"
+      ],
+      "active": [
+        [
+          "player_combo_b:1",
+          1
+        ],
+        [
+          "player_combo_b:2",
+          1.6
+        ]
+      ],
+      "recovery": [
+        [
+          "player_combo_b:3",
+          2
+        ],
+        [
+          "player_combo_b:4",
+          1
+        ]
+      ]
+    },
+    "counter": {
+      "startup": [
+        "player_counter8:0",
+        "player_counter8:1",
+        "player_counter8:2"
+      ],
+      "active": [
+        "player_counter8:3",
+        "player_counter8:4"
+      ],
+      "recovery": [
+        "player_counter8:5",
+        "player_counter8:6",
+        "player_counter8:7"
+      ]
+    },
+    "deflected": {
+      "frames": [
+        "player_d:5"
+      ]
+    },
+    "hurt": {
+      "frames": [
+        "player_c:5"
+      ]
+    },
+    "roll": {
+      "frames": [
+        "player_roll8:0",
+        "player_roll8:1",
+        "player_roll8:2",
+        "player_roll8:3",
+        "player_roll8:4",
+        "player_roll8:5",
+        "player_roll8:6",
+        "player_roll8:7"
+      ],
+      "blend": 0.6,
+      "maxBlend": 3
+    }
   },
   "boss": {
-    "idle": { "loop": 72, "frames": ["boss_idle:0", "boss_idle:1", "boss_idle:2", "boss_idle:3"] },
-    "walk": { "loop": 56, "frames": ["boss_walk:0", "boss_walk:1", "boss_walk:2", "boss_walk:3"], "fallback": "idle" },
+    "idle": {
+      "loop": 72,
+      "frames": [
+        "boss_idle:0",
+        "boss_idle:1",
+        "boss_idle:2",
+        "boss_idle:3"
+      ],
+      "blend": 1,
+      "maxBlend": 99
+    },
+    "walk": {
+      "loop": 78,
+      "frames": [
+        "boss_walk6:0",
+        "boss_walk6:1",
+        "boss_walk6:2",
+        "boss_walk6:3",
+        "boss_walk6:4",
+        "boss_walk6:5"
+      ],
+      "blend": 0.8,
+      "maxBlend": 8,
+      "fallback": "idle"
+    },
     "slash": {
-      "windup": [["boss_slash_a:0", 2], ["boss_slash_a:1", 2], ["boss_slash_a:2", 3], ["boss_slash_a:3", 1.6]],
-      "active": ["boss_slash_b:0"],
-      "recover": [["boss_slash_b:0", 1], ["boss_slash_b:1", 4], ["boss_slash_b:2", 2.5], ["boss_slash_b:3", 2.5]]
+      "windup": [
+        [
+          "boss_slash2_a:0",
+          1.4
+        ],
+        [
+          "boss_slash2_a:1",
+          1.4
+        ],
+        [
+          "boss_slash2_a:2",
+          1.4
+        ],
+        [
+          "boss_slash2_a:3",
+          1.4
+        ],
+        [
+          "boss_slash2_a:4",
+          2
+        ],
+        [
+          "boss_slash2_a:5",
+          1.7
+        ]
+      ],
+      "active": [
+        [
+          "boss_slash2_b:0",
+          1
+        ],
+        [
+          "boss_slash2_b:1",
+          2
+        ]
+      ],
+      "recover": [
+        [
+          "boss_slash2_b:2",
+          1
+        ],
+        [
+          "boss_slash2_b:3",
+          4
+        ],
+        [
+          "boss_slash2_b:4",
+          2.5
+        ],
+        [
+          "boss_slash2_b:5",
+          2.5
+        ]
+      ]
     },
     "guardCounter": {
-      "windup": [["boss_react:1", 1], ["boss_slash_a:2", 2], ["boss_slash_a:3", 1.1]],
-      "active": ["boss_slash_b:0"],
-      "recover": [["boss_slash_b:0", 1], ["boss_slash_b:1", 4], ["boss_slash_b:2", 2.5], ["boss_slash_b:3", 2.5]]
+      "windup": [
+        [
+          "boss_react2:2",
+          1
+        ],
+        [
+          "boss_slash2_a:3",
+          0.9
+        ],
+        [
+          "boss_slash2_a:4",
+          1.2
+        ],
+        [
+          "boss_slash2_a:5",
+          1.1
+        ]
+      ],
+      "active": [
+        [
+          "boss_slash2_b:0",
+          1
+        ],
+        [
+          "boss_slash2_b:1",
+          2
+        ]
+      ],
+      "recover": [
+        [
+          "boss_slash2_b:2",
+          1
+        ],
+        [
+          "boss_slash2_b:3",
+          4
+        ],
+        [
+          "boss_slash2_b:4",
+          2.5
+        ],
+        [
+          "boss_slash2_b:5",
+          2.5
+        ]
+      ]
     },
-    "guard": { "hold": [["boss_react:0", 6], ["boss_react:1", 1]] },
-    "parried": { "frames": [["boss_react:2", 1.2], ["boss_react:3", 2]] }
+    "guard": {
+      "hold": [
+        [
+          "boss_react2:0",
+          3
+        ],
+        [
+          "boss_react2:1",
+          5
+        ],
+        [
+          "boss_react2:2",
+          1
+        ]
+      ]
+    },
+    "parried": {
+      "frames": [
+        [
+          "boss_react2:3",
+          0.5
+        ],
+        [
+          "boss_react2:4",
+          1.5
+        ],
+        [
+          "boss_react2:5",
+          2
+        ]
+      ]
+    }
   }
 }

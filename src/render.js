@@ -9,12 +9,12 @@ const C = {
 };
 
 export function createRenderer(ctx, assets, anim = {}) {
-  return { ctx, assets, anim, blockT: 0, fx: [], shake: 0, vignette: 0, flash: 0, parryGlow: 0, camX: null, time: 0, bossFlash: 0, playerFlash: 0, zoom: 0, zx: 0, zy: 0 };
+  return { ctx, assets, anim, blockT: 0, tr: { player: {}, boss: {} }, fx: [], shake: 0, vignette: 0, flash: 0, parryGlow: 0, camX: null, time: 0, bossFlash: 0, playerFlash: 0, zoom: 0, zx: 0, zy: 0 };
 }
 
 // 장면이 바뀌면(재도전) 렌더 전용 상태도 초기화
 export function resetFx(r) {
-  r.fx = []; r.shake = 0; r.vignette = 0; r.flash = 0; r.parryGlow = 0; r.camX = null; r.bossFlash = 0; r.playerFlash = 0; r.zoom = 0; r.blockT = 0;
+  r.fx = []; r.shake = 0; r.vignette = 0; r.flash = 0; r.parryGlow = 0; r.camX = null; r.bossFlash = 0; r.playerFlash = 0; r.zoom = 0; r.blockT = 0; r.tr = { player: {}, boss: {} };
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -235,79 +235,117 @@ function poseName(s, who) {
 }
 
 // ---- 프레임 애니메이션 (data/anim.json) ----
+// 한 동작 = [프레임 이름, 길이] 목록. 시간 x에서 "지금 프레임 a, 다음 프레임 b, 넘어가는 정도 k(0~1)"를 돌려준다.
+// 각 프레임의 끝부분에서 다음 프레임과 겹쳐 넘겨(k) 뚝 끊기지 않게 한다.
 const fid = (e) => (Array.isArray(e) ? e[0] : e);
 const fw = (e) => (Array.isArray(e) ? e[1] : 1);
-// 비중대로 나눈 목록에서 진행도 p(0~1)에 해당하는 프레임
-function pick(list, p) {
-  const total = list.reduce((t, e) => t + fw(e), 0);
-  let acc = 0;
-  const x = Math.max(0, Math.min(0.9999, p)) * total;
-  for (const e of list) { acc += fw(e); if (x < acc) return fid(e); }
-  return fid(list[list.length - 1]);
-}
-// [이름, 프레임 수] 목록을 순서대로, 마지막에서 멈춤
-function hold(list, t) {
-  let acc = 0;
-  for (const e of list) { acc += fw(e); if (t <= acc) return fid(e); }
-  return fid(list[list.length - 1]);
+function track(list, x, loop, blend = 0.5, maxBlend = 5) {
+  const n = list.length;
+  let total = 0; for (const e of list) total += fw(e);
+  if (loop) x = ((x % total) + total) % total; else x = Math.max(0, Math.min(total - 0.001, x));
+  let s0 = 0;
+  for (let i = 0; i < n; i++) {
+    const d = fw(list[i]);
+    if (x < s0 + d || i === n - 1) {
+      const nxt = i + 1 < n ? list[i + 1] : loop ? list[0] : null;
+      if (!nxt || fid(nxt) === fid(list[i])) return { a: fid(list[i]), b: null, k: 0 };
+      const bw = Math.min(d * blend, maxBlend);
+      const k = bw > 0 ? Math.max(0, (x - (s0 + d - bw)) / bw) : 0;
+      return { a: fid(list[i]), b: fid(nxt), k: Math.min(1, k) };
+    }
+    s0 += d;
+  }
 }
 function animDef(r, who, name) {
   const set = r.anim[who] || {};
   let a = set[name];
   // 시트가 아직 없는 동작은 fallback 동작으로
-  if (a && a.fallback && !r.assets.frames[fid((a.frames || [])[0])]) a = set[a.fallback];
+  for (let i = 0; a && a.fallback && i < 3; i++) {
+    const first = fid((a.frames || a.hold || a.windup || a.startup || [])[0]);
+    if (r.assets.frames[first]) break;
+    a = set[a.fallback];
+  }
   return a || null;
 }
-function phased(a, keys, t, lens) {
-  let t0 = 0;
-  for (let i = 0; i < keys.length; i++) {
-    if (t <= t0 + lens[i] || i === keys.length - 1) return pick(a[keys[i]], (t - t0 - 1) / Math.max(1, lens[i]));
-    t0 += lens[i];
-  }
+// 구간(준비/판정/회수)별 프레임 비중을 실제 길이(게임 프레임)로 펼쳐 한 줄로 만든다
+function flatten(a, keys, lens) {
+  const out = [];
+  keys.forEach((key, i) => {
+    const list = a[key], total = list.reduce((t, e) => t + fw(e), 0);
+    for (const e of list) out.push([fid(e), fw(e) / total * lens[i]]);
+  });
+  return out;
 }
+const looped = (a, s) => track(a.frames.map((e) => [fid(e), fw(e)]), s.frame / a.loop * a.frames.reduce((t, e) => t + fw(e), 0), true, a.blend ?? 0.5, a.maxBlend ?? 5);
+// 길이 dur 동안 frames를 비중대로 한 번 재생
+const once = (a, t, dur) => { const total = a.frames.reduce((x, e) => x + fw(e), 0); return track(a.frames.map((e) => [fid(e), fw(e) / total * dur]), t - 1, false, a.blend ?? 0.5, a.maxBlend ?? 5); };
 
-function playerFrameId(r, s) {
+export function playerAnim(r, s) {
   const p = s.player, P = s.data.player;
   const A = (n) => animDef(r, 'player', n);
   let a;
   switch (p.state) {
-    case 'idle': a = A('idle'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
-    case 'walk': a = A('walk'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
+    case 'idle': a = A('idle'); return a && looped(a, s);
+    case 'walk': a = A('walk'); return a && looped(a, s);
     case 'guard':
-      if (r.parryGlow > 4 && (a = A('parry'))) return pick(a.frames, 1 - (r.parryGlow - 4) / 16);
-      if (r.blockT > 0 && (a = A('blocked'))) return pick(a.frames, 1 - r.blockT / 9);
-      a = A('guard'); return a && hold(a.hold, p.t);
+      if (r.parryGlow > 2 && (a = A('parry'))) return once(a, 21 - r.parryGlow, 18);
+      if (r.blockT > 0 && (a = A('blocked'))) return once(a, 10 - r.blockT, 9);
+      a = A('guard'); return a && track(a.hold, p.t - 1, false, 0.6, 3);
     case 'attack': {
       a = A('attack' + p.combo); const d = P.attacks[p.combo];
-      return a && phased(a, ['startup', 'active', 'recovery'], p.t, [d.startup, d.active + 3, d.recovery - 3]);
+      return a && track(flatten(a, ['startup', 'active', 'recovery'], [d.startup, d.active + 3, d.recovery - 3]), p.t - 1, false, a.blend ?? 0.45, a.maxBlend ?? 3);
     }
     case 'counter': {
       a = A('counter'); const d = P.counter;
-      return a && phased(a, ['startup', 'active', 'recovery'], p.t, [d.startup, d.active + 2, d.recovery - 2]);
+      return a && track(flatten(a, ['startup', 'active', 'recovery'], [d.startup, d.active + 2, d.recovery - 2]), p.t - 1, false, a.blend ?? 0.45, a.maxBlend ?? 3);
     }
-    case 'deflected': a = A('deflected'); return a && pick(a.frames, p.t / P.deflected.duration);
-    case 'hurt': a = A('hurt'); return a && pick(a.frames, p.t / P.hurt.duration);
-    case 'roll': a = A('roll'); return a && pick(a.frames, p.t / P.roll.duration);
+    case 'deflected': a = A('deflected'); return a && once(a, p.t, P.deflected.duration);
+    case 'hurt': a = A('hurt'); return a && once(a, p.t, P.hurt.duration);
+    case 'roll': a = A('roll'); return a && once(a, p.t, P.roll.duration);
   }
   return null;
 }
 
-function bossFrameId(r, s) {
+export function bossAnim(r, s) {
   const b = s.boss, B = s.data.boss;
   const A = (n) => animDef(r, 'boss', n);
   let a;
   if (b.state === 'attack') {
     const ph = bossHitPhase(b), h = ph.hit;
     a = A(h.anim || h.pose);
-    return a && phased(a, ['windup', 'active', 'recover'], b.t, [h.windup, h.active, h.recover]);
+    return a && track(flatten(a, ['windup', 'active', 'recover'], [h.windup, h.active, h.recover]), b.t - 1, false, a.blend ?? 0.5, a.maxBlend ?? 4);
   }
   switch (b.state) {
-    case 'idle': a = A('idle'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
-    case 'walk': a = A('walk'); return a && pick(a.frames, (s.frame % a.loop) / a.loop);
-    case 'guard': a = A('guard'); return a && hold(a.hold, b.t);
-    case 'parried': a = A('parried'); return a && pick(a.frames, b.t / B.recoilDuration);
+    case 'idle': a = A('idle'); return a && looped(a, s);
+    case 'walk': a = A('walk'); return a && looped(a, s);
+    case 'guard': a = A('guard'); return a && track(a.hold, b.t - 1, false, 0.6, 3);
+    case 'parried': a = A('parried'); return a && once(a, b.t, B.recoilDuration);
   }
   return null;
+}
+
+// 동작이 바뀌는 순간(예: 공격 끝 → 대기)도 직전 그림에서 짧게 겹쳐 넘긴다.
+// 맞거나 튕기는 반응 동작은 충격이 살도록 바로 바뀐다.
+const SNAP = new Set(['hurt', 'deflected', 'parried', 'guard', 'stagger', 'dead', 'roll']);
+function bridge(r, s, who, key, state, an) {
+  const T = r.tr[who];
+  if (T.key !== key) { T.from = SNAP.has(state) ? null : T.last; T.t0 = s.frame; T.key = key; }
+  const k = (s.frame - T.t0 + 1) / 5;
+  T.last = an.b && an.k > 0.5 ? an.b : an.a;
+  if (T.from && k < 1 && T.from !== an.a && (!an.b || an.k < 0.01)) return { a: T.from, b: an.a, k };
+  return an;
+}
+
+// 두 프레임을 겹쳐 넘기며 그린다. 겹치는 부분은 항상 불투명하게 남아 몸이 비쳐 보이지 않는다.
+export function drawAnim(r, g, an, x, y, facing, o = {}, outline = false) {
+  const F = r.assets.frames, A = F[an.a], Bf = an.b && F[an.b];
+  const parts = Bf && an.k > 0.01 ? [[A, Math.min(1, 2 * (1 - an.k))], [Bf, Math.min(1, 2 * an.k)]] : [[A, 1]];
+  if (outline) {
+    for (const [fr, al] of parts) for (const [ox, oy] of [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6]]) {
+      drawSprite(g, { ...fr, canvas: fr.white, white: null }, x + ox, y + oy, facing, { alpha: 0.5 * al });
+    }
+  }
+  for (const [fr, al] of parts) drawSprite(g, fr, x, y, facing, { ...o, alpha: al });
 }
 
 // 발 기준으로 회전·늘림·흰빛 깜빡임까지 적용해 스프라이트를 그린다
@@ -330,14 +368,14 @@ function drawSprite(g, sp, x, y, facing, o = {}) {
 function drawPlayer(r, g, s) {
   const p = s.player, G = s.data.arena.groundY, P = s.data.player;
   // 그려진 프레임이 있으면 그대로 보여 준다 (코드로 기울이거나 늘리지 않음)
-  const fr = r.assets.frames[playerFrameId(r, s)];
-  if (fr) {
+  const an = playerAnim(r, s);
+  if (an && r.assets.frames[an.a]) {
     const face = p.state === 'roll' ? p.rollDir : p.facing;
-    // 보스의 검은 실루엣과 겹쳐도 보이도록 옅은 테두리 빛을 두른다
-    for (const [ox, oy] of [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6]]) drawSprite(g, { ...fr, canvas: fr.white, white: null }, p.x + ox, G + oy, face, { alpha: 0.5 });
-    drawSprite(g, fr, p.x, G, face, { flash: r.playerFlash / 10, tint: 'red' });
+    // 보스의 검은 실루엣과 겹쳐도 보이도록 옅은 테두리 빛을 두른다 (outline = true)
+    drawAnim(r, g, bridge(r, s, 'player', p.state + p.combo, p.state, an), p.x, G, face, { flash: r.playerFlash / 10, tint: 'red' }, true);
     return;
   }
+  r.tr.player = {};
   const name = poseName(s, 'player');
   const sp = r.assets.sprites[name] || r.assets.sprites.player_idle;
   if (!sp) {
@@ -458,8 +496,9 @@ function drawPlayerBody(r, g, s, x, y, o) {
 
 function drawBoss(r, g, s) {
   const b = s.boss, G = s.data.arena.groundY;
-  const fr = r.assets.frames[bossFrameId(r, s)];
-  if (fr) { drawSprite(g, fr, b.x, G, b.facing, { flash: r.bossFlash / 6 }); return; }
+  const an = bossAnim(r, s);
+  if (an && r.assets.frames[an.a]) { drawAnim(r, g, bridge(r, s, 'boss', b.state + (b.attack ? b.attack.id : ''), b.state, an), b.x, G, b.facing, { flash: r.bossFlash / 6 }); return; }
+  r.tr.boss = {};
   const name = poseName(s, 'boss');
   const sp = r.assets.sprites[name] || r.assets.sprites.boss_idle;
   const ph = bossHitPhase(b);

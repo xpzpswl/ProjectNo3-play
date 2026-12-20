@@ -49,40 +49,8 @@
       "rows": 2,
       "key": "magenta"
     },
-    "boss_slash_a": {
-      "file": "sheets/boss_slash_a.png",
-      "cols": 2,
-      "rows": 2,
-      "key": "magenta"
-    },
-    "boss_slash_b": {
-      "file": "sheets/boss_slash_b.png",
-      "cols": 2,
-      "rows": 2,
-      "key": "magenta",
-      "ref": {
-        "frame": 3,
-        "height": 205
-      }
-    },
-    "boss_react": {
-      "file": "sheets/boss_react.png",
-      "cols": 2,
-      "rows": 2,
-      "key": "magenta",
-      "ref": {
-        "frame": 1,
-        "height": 200
-      }
-    },
     "player_a": {
       "file": "sheets/player_a.png",
-      "cols": 3,
-      "rows": 2,
-      "key": "magenta"
-    },
-    "player_b": {
-      "file": "sheets/player_b.png",
       "cols": 3,
       "rows": 2,
       "key": "magenta"
@@ -125,27 +93,83 @@
       "rows": 2,
       "key": "black"
     },
-    "player_walk": {
-      "file": "sheets/player_walk.png",
+    "boss_slash2_a": {
+      "file": "sheets/boss_slash2_a.png",
       "cols": 3,
       "rows": 2,
       "key": "magenta"
     },
-    "player_roll": {
-      "file": "sheets/player_roll.png",
+    "boss_slash2_b": {
+      "file": "sheets/boss_slash2_b.png",
       "cols": 3,
       "rows": 2,
       "key": "magenta",
       "ref": {
         "frame": 5,
-        "height": 58
+        "height": 205
       }
     },
-    "boss_walk": {
-      "file": "sheets/boss_walk.png",
-      "cols": 2,
+    "boss_react2": {
+      "file": "sheets/boss_react2.png",
+      "cols": 3,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 5,
+        "height": 185
+      }
+    },
+    "boss_walk6": {
+      "file": "sheets/boss_walk6.png",
+      "cols": 3,
       "rows": 2,
       "key": "magenta"
+    },
+    "player_combo_a": {
+      "file": "sheets/player_combo_a.png",
+      "cols": 4,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 3,
+        "height": 72
+      }
+    },
+    "player_combo_b": {
+      "file": "sheets/player_combo_b.png",
+      "cols": 4,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 5,
+        "height": 80
+      }
+    },
+    "player_counter8": {
+      "file": "sheets/player_counter8.png",
+      "cols": 4,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 4,
+        "height": 68
+      }
+    },
+    "player_walk8": {
+      "file": "sheets/player_walk8.png",
+      "cols": 4,
+      "rows": 2,
+      "key": "magenta"
+    },
+    "player_roll8": {
+      "file": "sheets/player_roll8.png",
+      "cols": 4,
+      "rows": 2,
+      "key": "magenta",
+      "ref": {
+        "frame": 7,
+        "height": 60
+      }
     }
   }
 }
