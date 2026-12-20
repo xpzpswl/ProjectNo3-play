@@ -236,10 +236,10 @@ function poseName(s, who) {
 
 // ---- 프레임 애니메이션 (data/anim.json) ----
 // 한 동작 = [프레임 이름, 길이] 목록. 시간 x에서 "지금 프레임 a, 다음 프레임 b, 넘어가는 정도 k(0~1)"를 돌려준다.
-// 각 프레임의 끝부분에서 다음 프레임과 겹쳐 넘겨(k) 뚝 끊기지 않게 한다.
+// blend를 준 동작만 프레임 끝에서 다음 프레임과 겹친다(k). 기본은 겹침 없음: 길게 겹치면 슬로모션처럼 보인다.
 const fid = (e) => (Array.isArray(e) ? e[0] : e);
 const fw = (e) => (Array.isArray(e) ? e[1] : 1);
-function track(list, x, loop, blend = 0.5, maxBlend = 5) {
+function track(list, x, loop, blend = 0, maxBlend = 0) {
   const n = list.length;
   let total = 0; for (const e of list) total += fw(e);
   if (loop) x = ((x % total) + total) % total; else x = Math.max(0, Math.min(total - 0.001, x));
@@ -276,9 +276,9 @@ function flatten(a, keys, lens) {
   });
   return out;
 }
-const looped = (a, s) => track(a.frames.map((e) => [fid(e), fw(e)]), s.frame / a.loop * a.frames.reduce((t, e) => t + fw(e), 0), true, a.blend ?? 0.5, a.maxBlend ?? 5);
+const looped = (a, s) => track(a.frames.map((e) => [fid(e), fw(e)]), s.frame / a.loop * a.frames.reduce((t, e) => t + fw(e), 0), true, a.blend ?? 0, a.maxBlend ?? 0);
 // 길이 dur 동안 frames를 비중대로 한 번 재생
-const once = (a, t, dur) => { const total = a.frames.reduce((x, e) => x + fw(e), 0); return track(a.frames.map((e) => [fid(e), fw(e) / total * dur]), t - 1, false, a.blend ?? 0.5, a.maxBlend ?? 5); };
+const once = (a, t, dur) => { const total = a.frames.reduce((x, e) => x + fw(e), 0); return track(a.frames.map((e) => [fid(e), fw(e) / total * dur]), t - 1, false, a.blend ?? 0, a.maxBlend ?? 0); };
 
 export function playerAnim(r, s) {
   const p = s.player, P = s.data.player;
@@ -290,14 +290,14 @@ export function playerAnim(r, s) {
     case 'guard':
       if (r.parryGlow > 2 && (a = A('parry'))) return once(a, 21 - r.parryGlow, 18);
       if (r.blockT > 0 && (a = A('blocked'))) return once(a, 10 - r.blockT, 9);
-      a = A('guard'); return a && track(a.hold, p.t - 1, false, 0.6, 3);
+      a = A('guard'); return a && track(a.hold, p.t - 1, false);
     case 'attack': {
       a = A('attack' + p.combo); const d = P.attacks[p.combo];
-      return a && track(flatten(a, ['startup', 'active', 'recovery'], [d.startup, d.active + 3, d.recovery - 3]), p.t - 1, false, a.blend ?? 0.45, a.maxBlend ?? 3);
+      return a && track(flatten(a, ['startup', 'active', 'recovery'], [d.startup, d.active + 3, d.recovery - 3]), p.t - 1, false, a.blend ?? 0, a.maxBlend ?? 0);
     }
     case 'counter': {
       a = A('counter'); const d = P.counter;
-      return a && track(flatten(a, ['startup', 'active', 'recovery'], [d.startup, d.active + 2, d.recovery - 2]), p.t - 1, false, a.blend ?? 0.45, a.maxBlend ?? 3);
+      return a && track(flatten(a, ['startup', 'active', 'recovery'], [d.startup, d.active + 2, d.recovery - 2]), p.t - 1, false, a.blend ?? 0, a.maxBlend ?? 0);
     }
     case 'deflected': a = A('deflected'); return a && once(a, p.t, P.deflected.duration);
     case 'hurt': a = A('hurt'); return a && once(a, p.t, P.hurt.duration);
@@ -313,12 +313,12 @@ export function bossAnim(r, s) {
   if (b.state === 'attack') {
     const ph = bossHitPhase(b), h = ph.hit;
     a = A(h.anim || h.pose);
-    return a && track(flatten(a, ['windup', 'active', 'recover'], [h.windup, h.active, h.recover]), b.t - 1, false, a.blend ?? 0.5, a.maxBlend ?? 4);
+    return a && track(flatten(a, ['windup', 'active', 'recover'], [h.windup, h.active, h.recover]), b.t - 1, false, a.blend ?? 0, a.maxBlend ?? 0);
   }
   switch (b.state) {
     case 'idle': a = A('idle'); return a && looped(a, s);
     case 'walk': a = A('walk'); return a && looped(a, s);
-    case 'guard': a = A('guard'); return a && track(a.hold, b.t - 1, false, 0.6, 3);
+    case 'guard': a = A('guard'); return a && track(a.hold, b.t - 1, false);
     case 'parried': a = A('parried'); return a && once(a, b.t, B.recoilDuration);
   }
   return null;
@@ -330,9 +330,10 @@ const SNAP = new Set(['hurt', 'deflected', 'parried', 'guard', 'stagger', 'dead'
 function bridge(r, s, who, key, state, an) {
   const T = r.tr[who];
   if (T.key !== key) { T.from = SNAP.has(state) ? null : T.last; T.t0 = s.frame; T.key = key; }
-  const k = (s.frame - T.t0 + 1) / 5;
   T.last = an.b && an.k > 0.5 ? an.b : an.a;
-  if (T.from && k < 1 && T.from !== an.a && (!an.b || an.k < 0.01)) return { a: T.from, b: an.a, k };
+  // 대기·걷기로 돌아올 때만 2프레임 겹친다. 공격·방어의 시작은 입력 즉시 바뀌어야 한다.
+  const k = (s.frame - T.t0 + 1) / 3;
+  if ((state === 'idle' || state === 'walk') && T.from && k < 1 && T.from !== an.a) return { a: T.from, b: an.a, k };
   return an;
 }
 
