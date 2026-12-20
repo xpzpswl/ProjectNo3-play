@@ -48,11 +48,15 @@ export async function loadAssets(base = 'assets/') {
   return out;
 }
 
-function loadImage(src) {
+// 일시적인 서버 오류(503 등)에 대비해 두 번까지 다시 시도
+function loadImage(src, tries = 3) {
   return new Promise((res) => {
     const img = new Image();
     img.onload = () => res(img);
-    img.onerror = () => res(null);
+    img.onerror = () => {
+      if (tries <= 1) return res(null);
+      setTimeout(() => loadImage(src + (src.includes('?') ? '&' : '?') + 'r=' + tries, tries - 1).then(res), 600);
+    };
     img.src = src;
   });
 }
